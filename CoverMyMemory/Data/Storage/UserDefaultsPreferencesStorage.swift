@@ -33,4 +33,24 @@ public final class UserDefaultsPreferencesStorage: UserPreferencesStorage {
             defaults.set(newValue, forKey: Constants.UserDefaultsKeys.selectedAppearance)
         }
     }
+    
+    public var cachedIsPro: Bool {
+        get {
+            defaults.bool(forKey: Constants.UserDefaultsKeys.cachedProStatus)
+        }
+        set {
+            defaults.set(newValue, forKey: Constants.UserDefaultsKeys.cachedProStatus)
+        }
+    }
+    
+#if DEBUG
+    public var debugProOverride: Bool {
+        get {
+            defaults.object(forKey: Constants.UserDefaultsKeys.debugProOverride) as? Bool ?? true
+        }
+        set {
+            defaults.set(newValue, forKey: Constants.UserDefaultsKeys.debugProOverride)
+        }
+    }
+#endif
 }

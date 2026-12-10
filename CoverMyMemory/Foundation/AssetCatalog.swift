@@ -43,5 +43,9 @@ public enum AssetCatalog {
         public static let trash = "trash"
         public static let xmarkCircleFill = "xmark.circle.fill"
         public static let chevronUpChevronDown = "chevron.up.chevron.down"
+        public static let crown = "crown.fill"
+        public static let arrowClockwise = "arrow.clockwise"
+        public static let xmark = "xmark"
+        public static let wrenchAndScrewdriver = "wrench.and.screwdriver"
     }
 }

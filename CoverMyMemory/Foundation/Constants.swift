@@ -96,5 +96,14 @@ public enum Constants {
     public enum UserDefaultsKeys {
         public static let notificationsEnabled: String = "notifications_enabled"
         public static let selectedAppearance: String = "selected_appearance"
+        public static let cachedProStatus: String = "cached_pro_status"
+        public static let debugProOverride: String = "debug_pro_override"
+    }
+    
+    // MARK: - Monetization
+    public enum Monetization {
+        public static let entitlementID: String = "pro"
+        public static let proProductID: String = "covermymemory.pro.lifetime"
+        public static let apiKeyInfoPlistKey: String = "REVENUECAT_API_KEY"
     }
 }
