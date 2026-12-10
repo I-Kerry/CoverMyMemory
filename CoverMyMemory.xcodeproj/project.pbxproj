@@ -25,9 +25,22 @@
 		35670B333094D19D00399009 /* CoverMyMemoryTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CoverMyMemoryTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		35670AFB30A5BF970056C236 /* Exceptions for "CoverMyMemory" folder in "CoverMyMemory" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 35670B073094B3CE00399009 /* CoverMyMemory */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		35670B0A3094B3CE00399009 /* CoverMyMemory */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				35670AFB30A5BF970056C236 /* Exceptions for "CoverMyMemory" folder in "CoverMyMemory" target */,
+			);
 			path = CoverMyMemory;
 			sourceTree = "<group>";
 		};
