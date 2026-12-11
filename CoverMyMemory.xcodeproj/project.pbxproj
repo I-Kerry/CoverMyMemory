@@ -363,6 +363,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CoverMyMemory/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "CoverMyMemory needs camera access to capture photo proof when completing reminders.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "CoverMyMemory needs \"Always\" location access so arrival and departure reminders trigger reliably even when the app is closed.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "CoverMyMemory uses your location to search places and preview geofence zones on the map.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "CoverMyMemory needs permission to save photos to your library as proof of completing a reminder.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "CoverMyMemory needs access to your photo library so you can select a photo as proof of completing a reminder.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -400,6 +402,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = CoverMyMemory/Info.plist;
 				INFOPLIST_KEY_NSCameraUsageDescription = "CoverMyMemory needs camera access to capture photo proof when completing reminders.";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "CoverMyMemory needs \"Always\" location access so arrival and departure reminders trigger reliably even when the app is closed.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "CoverMyMemory uses your location to search places and preview geofence zones on the map.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "CoverMyMemory needs permission to save photos to your library as proof of completing a reminder.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "CoverMyMemory needs access to your photo library so you can select a photo as proof of completing a reminder.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
