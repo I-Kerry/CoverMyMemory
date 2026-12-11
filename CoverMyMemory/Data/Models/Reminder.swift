@@ -8,6 +8,57 @@
 import Foundation
 import SwiftData
 
+public nonisolated enum ReminderTriggerMode: String, CaseIterable, Sendable, Identifiable {
+    case time = "time"
+    case location = "location"
+    
+    public var id: String { rawValue }
+    
+    public var displayTitle: String {
+        switch self {
+        case .time: return "Time"
+        case .location: return "Location"
+        }
+    }
+}
+
+public nonisolated enum LocationTriggerEvent: String, CaseIterable, Sendable, Identifiable {
+    case arrive = "arrive"
+    case depart = "depart"
+    
+    public var id: String { rawValue }
+    
+    public var displayTitle: String {
+        switch self {
+        case .arrive: return "When I arrive"
+        case .depart: return "When I leave"
+        }
+    }
+    
+    public var shortBadgeTitle: String {
+        switch self {
+        case .arrive: return "On arrival"
+        case .depart: return "On departure"
+        }
+    }
+}
+
+public nonisolated enum GeofenceRepeatType: String, CaseIterable, Sendable, Identifiable {
+    case never = "never"
+    case always = "always"
+    case specificDays = "specificDays"
+    
+    public var id: String { rawValue }
+    
+    public var displayTitle: String {
+        switch self {
+        case .never: return "Never"
+        case .always: return "Every time"
+        case .specificDays: return "On specific days"
+        }
+    }
+}
+
 @Model
 public final class Reminder {
     @Attribute(.unique) public var id: UUID
@@ -24,6 +75,12 @@ public final class Reminder {
     public var completedAt: Date? = nil
     public var photoFileName: String? = nil
     @Attribute(.externalStorage) public var photoThumbData: Data? = nil
+    public var locationName: String? = nil
+    public var locationLatitude: Double? = nil
+    public var locationLongitude: Double? = nil
+    public var locationRadius: Double? = 100
+    public var locationTriggerType: String? = nil
+    public var geofenceRepeatType: String = "never"
     
     public init(
         id: UUID = UUID(),
@@ -39,7 +96,13 @@ public final class Reminder {
         completedAt: Date? = nil,
         photoFileName: String? = nil,
         photoThumbData: Data? = nil,
-        scheduledDateKeys: [String] = []
+        scheduledDateKeys: [String] = [],
+        locationName: String? = nil,
+        locationLatitude: Double? = nil,
+        locationLongitude: Double? = nil,
+        locationRadius: Double? = 100,
+        locationTriggerType: String? = nil,
+        geofenceRepeatType: String = "never"
     ) {
         self.id = id
         self.title = title
@@ -54,6 +117,12 @@ public final class Reminder {
         self.completedAt = completedAt
         self.photoFileName = photoFileName
         self.photoThumbData = photoThumbData
+        self.locationName = locationName
+        self.locationLatitude = locationLatitude
+        self.locationLongitude = locationLongitude
+        self.locationRadius = locationRadius
+        self.locationTriggerType = locationTriggerType
+        self.geofenceRepeatType = geofenceRepeatType
         
         if scheduledDateKeys.isEmpty {
             self.scheduledDateKeys = [Reminder.dateFormatter.string(from: dateRequired)]
@@ -82,7 +151,7 @@ public final class Reminder {
         if completedDates.contains(key) {
             return true
         }
-        if completedDates.isEmpty && isCompleted && repeatWeekdays.isEmpty, let completedAt = completedAt {
+        if completedDates.isEmpty && isCompleted && repeatWeekdays.isEmpty && geofenceRepeatType == GeofenceRepeatType.never.rawValue, let completedAt = completedAt {
             return Calendar.current.isDate(completedAt, inSameDayAs: date)
         }
         return false
@@ -134,6 +203,13 @@ public final class Reminder {
             return true
         }
         
+        if isLocationReminder {
+            guard calendar.isDateInToday(date) else {
+                return false
+            }
+            return isGeofenceActive(on: date, calendar: calendar)
+        }
+        
         let targetDay = calendar.startOfDay(for: date)
         let explicitDays = resolvedScheduledDates(calendar: calendar)
         let matchesExplicitDate = explicitDays.contains { calendar.isDate($0, inSameDayAs: targetDay) }
@@ -153,10 +229,50 @@ public final class Reminder {
     }
     
     public var formattedScheduleSummary: String {
+        if isLocationReminder {
+            return locationName ?? "Location reminder"
+        }
+        
         let dates = resolvedScheduledDates()
         if dates.count > 1, let first = dates.first {
             return "\(first.formatted(date: .abbreviated, time: .omitted)) (+\(dates.count - 1))"
         }
         return (dates.first ?? dateRequired).formatted(date: .abbreviated, time: .omitted)
+    }
+    
+    public var isLocationReminder: Bool {
+        locationLatitude != nil && locationLongitude != nil && locationTriggerType != nil
+    }
+    
+    public var resolvedGeofenceRepeatType: GeofenceRepeatType {
+        GeofenceRepeatType(rawValue: geofenceRepeatType) ?? .never
+    }
+    
+    public var resolvedLocationEvent: LocationTriggerEvent {
+        locationTriggerType.flatMap(LocationTriggerEvent.init(rawValue:)) ?? .arrive
+    }
+    
+    public func isActiveGeofencedReminder(on date: Date = Date()) -> Bool {
+        guard locationLatitude != nil, locationLongitude != nil else { return false }
+        switch resolvedGeofenceRepeatType {
+        case .never:
+            return !isCompleted
+        case .always, .specificDays:
+            return !isCompleted(on: date)
+        }
+    }
+    
+    public func isGeofenceActive(on date: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard isLocationReminder else { return false }
+        
+        switch resolvedGeofenceRepeatType {
+        case .never:
+            return !isCompleted && !isCompleted(on: date)
+        case .always:
+            return !isCompleted(on: date)
+        case .specificDays:
+            let weekday = calendar.component(.weekday, from: date)
+            return repeatWeekdays.contains(weekday) && !isCompleted(on: date)
+        }
     }
 }
