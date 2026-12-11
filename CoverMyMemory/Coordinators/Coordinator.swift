@@ -14,6 +14,11 @@ public protocol Coordinator: AnyObject {
     func start()
 }
 
+@MainActor
+public protocol PaywallPresenting: AnyObject {
+    func showPaywall()
+}
+
 public extension Coordinator {
     func addChild(_ coordinator: Coordinator) {
         if !childCoordinators.contains(where: { $0 === coordinator }) {

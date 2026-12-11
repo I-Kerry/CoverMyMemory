@@ -10,18 +10,22 @@ import UIKit
 
 struct MainTabBarWrapper: UIViewControllerRepresentable {
     @AppStorage(Constants.UserDefaultsKeys.selectedAppearance) private var selectedAppearance = "System"
+    private let purchaseManager: any PurchaseManaging
     
     public final class Coordinator {
-        let appCoordinator = AppCoordinator()
-        init() {
+        var appCoordinator = AppCoordinator()
+        init(purchaseManager: any PurchaseManaging) {
+            self.appCoordinator = AppCoordinator(purchaseManager: purchaseManager)
             appCoordinator.start()
         }
     }
     
-    public init() {}
+    public init(purchaseManager: (any PurchaseManaging)? = nil) {
+        self.purchaseManager = purchaseManager ?? PurchaseManagerFactory.makeDefault()
+    }
     
     public func makeCoordinator() -> Coordinator {
-        Coordinator()
+        Coordinator(purchaseManager: purchaseManager)
     }
     
     func makeUIViewController(context: Context) -> UIViewController {

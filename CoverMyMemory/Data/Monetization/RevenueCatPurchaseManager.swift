@@ -46,7 +46,7 @@ private final class PurchaseStateContainer {
     }
 }
 
-private final class RevenueCatDelegateProxy: NSObject, PurchasesDelegate, Sendable {
+nonisolated private final class RevenueCatDelegateProxy: NSObject, PurchasesDelegate, Sendable {
     private let entitlementID: String
     private let onProStatusUpdate: @MainActor @Sendable (Bool) -> Void
     
@@ -67,7 +67,7 @@ private final class RevenueCatDelegateProxy: NSObject, PurchasesDelegate, Sendab
     }
 }
 
-public final class RevenueCatPurchaseManager: PurchaseManaging {
+nonisolated public final class RevenueCatPurchaseManager: PurchaseManaging {
     
     private let entitlementID: String
     private let productID: String

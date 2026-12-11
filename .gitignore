@@ -8,6 +8,7 @@ xcuserdata/
 *.pbxuser
 *.mode1v3
 *.perspectivev3
+Secrets.xcconfig
 
 ## Build generated
 build/

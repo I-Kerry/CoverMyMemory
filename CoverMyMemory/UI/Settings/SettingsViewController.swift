@@ -10,10 +10,17 @@ import SwiftUI
 
 public final class SettingsViewController: UIHostingController<SettingsView> {
     
-    public weak var coordinator: SettingsCoordinator?
+    public weak var coordinator: SettingsCoordinator? {
+        didSet {
+            rootView.onShowPaywall = { [weak self] in
+                self?.coordinator?.showPaywall()
+            }
+        }
+    }
     
-    public init() {
-        super.init(rootView: SettingsView())
+    public init(viewModel: SettingsViewModel? = nil) {
+        let resolvedViewModel = viewModel ?? SettingsViewModel()
+        super.init(rootView: SettingsView(viewModel: resolvedViewModel))
         title = "Settings"
         tabBarItem = UITabBarItem(
             title: "Settings",

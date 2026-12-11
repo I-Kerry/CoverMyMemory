@@ -8,16 +8,19 @@
 import UIKit
 import SwiftUI
 
-public final class HomeCoordinator: Coordinator {
+public final class HomeCoordinator: Coordinator, PaywallPresenting {
     public var childCoordinators: [Coordinator] = []
     public var navigationController: UINavigationController
+    private let purchaseManager: any PurchaseManaging
     
-    public init(navigationController: UINavigationController) {
+    public init(navigationController: UINavigationController, purchaseManager: (any PurchaseManaging)? = nil) {
         self.navigationController = navigationController
+        self.purchaseManager = purchaseManager ?? PurchaseManagerFactory.makeDefault()
     }
     
     public func start() {
-        let homeVC = HomeViewController()
+        let homeVM = HomeViewModel(purchaseManager: purchaseManager)
+        let homeVC = HomeViewController(viewModel: homeVM)
         homeVC.coordinator = self
         navigationController.setViewControllers([homeVC], animated: true)
     }
@@ -28,8 +31,13 @@ public final class HomeCoordinator: Coordinator {
         
         let editorVM = ReminderEditorViewModel(
             reminderId: nil,
+            purchaseManager: purchaseManager,
             initialDate: selectedDate
         )
+        editorVM.onPaywallRequested = { [weak self] in
+            self?.showPaywall()
+        }
+        
         let editorVC = ReminderEditorViewController(viewModel: editorVM)
         editorVC.onDismissOrSaved = { [weak homeVC] in
             Task { @MainActor [weak homeVC] in
@@ -49,8 +57,14 @@ public final class HomeCoordinator: Coordinator {
         let homeVC = navigationController.viewControllers.compactMap { $0 as? HomeViewController }.first
         
         let editorVM = ReminderEditorViewModel(
-            reminderId: reminderId
+            reminderId: reminderId,
+            purchaseManager: purchaseManager
         )
+        
+        editorVM.onPaywallRequested = { [weak self] in
+            self?.showPaywall()
+        }
+        
         let editorVC = ReminderEditorViewController(viewModel: editorVM)
         editorVC.onDismissOrSaved = { [weak homeVC] in
             Task { @MainActor [weak homeVC] in
@@ -85,5 +99,25 @@ public final class HomeCoordinator: Coordinator {
             sheet.prefersGrabberVisible = true
         }
         navigationController.present(hostingVC, animated: true)
+    }
+    
+    public func showPaywall() {
+        let presenter = topMostPresenter(from: navigationController)
+        let paywallView = PaywallView(purchaseManager: purchaseManager)
+        let hostingVC = UIHostingController(rootView: paywallView)
+        hostingVC.modalPresentationStyle = .pageSheet
+        if let sheet = hostingVC.sheetPresentationController {
+            sheet.detents = [.large()]
+            sheet.prefersGrabberVisible = true
+        }
+        presenter.present(hostingVC, animated: true)
+    }
+    
+    private func topMostPresenter(from root: UIViewController) -> UIViewController {
+        var current = root
+        while let presented = current.presentedViewController {
+            current = presented
+        }
+        return current
     }
 }
