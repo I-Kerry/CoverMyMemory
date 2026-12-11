@@ -7,6 +7,7 @@
 
 import Foundation
 import Combine
+import os
 
 @MainActor
 public final class ReminderEditorViewModel: ObservableObject {
@@ -16,7 +17,10 @@ public final class ReminderEditorViewModel: ObservableObject {
     private let personRepository: PersonRepository
     private let photoStorage: PhotoStorage
     private let notificationScheduler: NotificationScheduler
+    private let purchaseManager: any PurchaseManaging
+    private let observationTaskLock = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
     public let reminderId: UUID?
+    public var onPaywallRequested: (() -> Void)?
     
     // MARK: - Published State
     @Published public var title: String = "" {
@@ -45,6 +49,7 @@ public final class ReminderEditorViewModel: ObservableObject {
     @Published public private(set) var isEditMode = false
     @Published public private(set) var isLoading = false
     @Published public private(set) var errorMessage: String? = nil
+    @Published public private(set) var isPro = false
     
     public var sortedSelectedDates: [Date] {
         let calendar = Calendar.current
@@ -66,6 +71,7 @@ public final class ReminderEditorViewModel: ObservableObject {
         personRepository: PersonRepository? = nil,
         photoStorage: PhotoStorage? = nil,
         notificationScheduler: NotificationScheduler? = nil,
+        purchaseManager: (any PurchaseManaging)? = nil,
         initialDate: Date = Date()
     ) {
         self.reminderId = reminderId
@@ -76,9 +82,37 @@ public final class ReminderEditorViewModel: ObservableObject {
         self.photoStorage = photoStorage ?? FilePhotoStorage()
         self.notificationScheduler = notificationScheduler ?? UserNotificationsScheduler()
         
+        let resolvedPurchaseManager = purchaseManager ?? PurchaseManagerFactory.makeDefault()
+        self.purchaseManager = resolvedPurchaseManager
+        self.isPro = resolvedPurchaseManager.isPro
+        
         self.date = initialDate
         self.time = initialDate
         self.selectedDateComponents = [Self.dateComponents(from: initialDate)]
+        
+        observePurchaseStatus()
+    }
+    
+    deinit {
+        observationTaskLock.withLock { task in
+            task?.cancel()
+            task = nil
+        }
+    }
+    
+    private func observePurchaseStatus() {
+        let manager = purchaseManager
+        let task = Task { @MainActor [weak self] in
+            for await status in manager.isProStream {
+                guard let self, !Task.isCancelled else { break }
+                self.isPro = status
+            }
+        }
+        observationTaskLock.withLock { $0 = task }
+    }
+    
+    public func requestPaywall() {
+        onPaywallRequested?()
     }
     
     // MARK: - Lifecycle & Data Loading

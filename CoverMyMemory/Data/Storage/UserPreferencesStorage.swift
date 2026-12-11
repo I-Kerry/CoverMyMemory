@@ -11,4 +11,8 @@ import Foundation
 public protocol UserPreferencesStorage: AnyObject {
     var notificationsEnabled: Bool { get set }
     var selectedAppearance: String { get set }
+    var cachedIsPro: Bool { get set }
+#if DEBUG
+    var debugProOverride: Bool { get set }
+#endif
 }

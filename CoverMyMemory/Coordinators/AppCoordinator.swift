@@ -11,9 +11,11 @@ public final class AppCoordinator: Coordinator {
     public var childCoordinators: [Coordinator] = []
     public var navigationController: UINavigationController
     public let tabBarController = MainTabBarController()
+    public let purchaseManager: any PurchaseManaging
     
-    public init() {
+    public init(purchaseManager: (any PurchaseManaging)? = nil) {
         self.navigationController = UINavigationController()
+        self.purchaseManager = purchaseManager ?? PurchaseManagerFactory.makeDefault()
     }
     
     public func start() {

@@ -12,12 +12,14 @@ import SwiftData
 struct CoverMyMemoryApp: App {
     @AppStorage(Constants.UserDefaultsKeys.selectedAppearance) private var selectedAppearance = "System"
     @Environment(\.scenePhase) private var scenePhase
+    private let purchaseManager: any PurchaseManaging = PurchaseManagerFactory.makeDefault()
     
     var body: some Scene {
         WindowGroup {
-            MainTabBarWrapper()
+            MainTabBarWrapper(purchaseManager: purchaseManager)
                 .preferredColorScheme(colorScheme)
                 .task {
+                    purchaseManager.configure()
                     let scheduler = UserNotificationsScheduler()
                     _ = try? await scheduler.requestAuthorization()
                     await NotificationSyncService().syncAllNotifications()
@@ -25,6 +27,7 @@ struct CoverMyMemoryApp: App {
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase == .active {
                         Task {
+                            await purchaseManager.refreshStatus()
                             await NotificationSyncService().syncAllNotifications()
                         }
                     }

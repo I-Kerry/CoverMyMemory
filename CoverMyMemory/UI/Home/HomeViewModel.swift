@@ -7,6 +7,7 @@
 
 import Foundation
 import Combine
+import os
 
 public enum ReminderFilter: String, CaseIterable {
     case all = "All"
@@ -27,6 +28,8 @@ public final class HomeViewModel: ObservableObject {
     private let personRepository: PersonRepository
     private let photoStorage: PhotoStorage
     private let notificationScheduler: NotificationScheduler
+    private let purchaseManager: any PurchaseManaging
+    private let observationTaskLock = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
     
     private let navDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -47,6 +50,7 @@ public final class HomeViewModel: ObservableObject {
     @Published public private(set) var statusText: String = "0 completed"
     @Published public private(set) var totalCount: Int = 0
     @Published public private(set) var completedCount: Int = 0
+    @Published public private(set) var isPro = false
     
     @Published public var currentFilter: ReminderFilter = .all {
         didSet { applyFilterAndSort() }
@@ -64,6 +68,7 @@ public final class HomeViewModel: ObservableObject {
         personRepository: PersonRepository? = nil,
         photoStorage: PhotoStorage? = nil,
         notificationScheduler: NotificationScheduler? = nil,
+        purchaseManager: (any PurchaseManaging)? = nil,
         initialDate: Date = Date()
     ) {
         let storage = photoStorage ?? FilePhotoStorage()
@@ -72,9 +77,30 @@ public final class HomeViewModel: ObservableObject {
         self.reminderRepository = reminderRepository ?? SwiftDataReminderRepository()
         self.personRepository = personRepository ?? SwiftDataPersonRepository()
         self.notificationScheduler = notificationScheduler ?? UserNotificationsScheduler()
+        let resolvedPurchaseManager = purchaseManager ?? PurchaseManagerFactory.makeDefault()
+        self.purchaseManager = resolvedPurchaseManager
+        self.isPro = resolvedPurchaseManager.isPro
         
         self.selectedDate = initialDate
         updateFormattedDateString()
+    }
+    
+    deinit {
+        observationTaskLock.withLock { task in
+            task?.cancel()
+            task = nil
+        }
+    }
+    
+    private func observePurchaseStatus() {
+        let manager = purchaseManager
+        let task = Task { @MainActor [weak self] in
+            for await status in manager.isProStream {
+                guard let self, !Task.isCancelled else { break }
+                self.isPro = status
+            }
+        }
+        observationTaskLock.withLock { $0 = task }
     }
     
     public func loadData() async {

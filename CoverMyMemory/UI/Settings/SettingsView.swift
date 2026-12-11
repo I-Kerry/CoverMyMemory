@@ -31,23 +31,34 @@ public struct SettingsView: View {
     @State private var showingResetSuccess = false
     @State private var showingResetError = false
     @State private var resetErrorMessage: String? = nil
+    @State private var showingLocalPaywall = false
+    @State private var showingPurchaseAlert = false
+    @State private var purchaseAlertTitle = ""
+    @State private var purchaseAlertMessage = ""
     
     public var onResetData: (() -> Void)?
+    public var onShowPaywall: (() -> Void)?
     
     public init(
         viewModel: SettingsViewModel? = nil,
-        onResetData: (() -> Void)? = nil)
-    {
+        onResetData: (() -> Void)? = nil,
+        onShowPaywall: (() -> Void)? = nil
+    ) {
         _viewModel = State(wrappedValue: viewModel ?? SettingsViewModel())
         self.onResetData = onResetData
+        self.onShowPaywall = onShowPaywall
     }
     
     public var body: some View {
         Form {
+            proSection
             notificationsSection
             peopleSection
             appearanceSection
             dataSection
+#if DEBUG
+            debugSection
+#endif
             versionSection
         }
         .navigationTitle("Settings")
@@ -55,6 +66,9 @@ public struct SettingsView: View {
             Task {
                 await viewModel.handleNotificationsChange(isEnabled: isEnabled)
             }
+        }
+        .sheet(isPresented: $showingLocalPaywall) {
+            PaywallView(purchaseManager: viewModel.purchaseManager)
         }
         .confirmationDialog("Reset all data?", isPresented: $showingResetConfirmation, titleVisibility: .visible) {
             Button("Reset data", role: .destructive) {
@@ -74,9 +88,74 @@ public struct SettingsView: View {
         } message: {
             Text(resetErrorMessage ?? "An unexpected error occurred while resetting data.")
         }
+        .alert(purchaseAlertTitle, isPresented: $showingPurchaseAlert) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(purchaseAlertMessage)
+        }
     }
     
     // MARK: - Sections
+    private var proSection: some View {
+        Section {
+            if viewModel.isPro {
+                HStack(spacing: Constants.Spacing.medium) {
+                    Image(systemName: AssetCatalog.Icons.crown)
+                        .frame(width: Constants.Layout.pickerIconSize)
+                        .foregroundColor(.appAccent)
+                    
+                    Text("CoverMyMemory PRO")
+                        .foregroundColor(.appTextPrimary)
+                    
+                    Spacer()
+                    
+                    Text("Active")
+                        .font(.appCaption)
+                        .foregroundColor(.appTextGreen)
+                }
+            } else {
+                Button {
+                    if let onShowPaywall {
+                        onShowPaywall()
+                    } else {
+                        showingLocalPaywall = true
+                    }
+                } label: {
+                    HStack(spacing: Constants.Spacing.medium) {
+                        Image(systemName: AssetCatalog.Icons.crown)
+                            .frame(width: Constants.Layout.pickerIconSize)
+                            .foregroundColor(.appAccent)
+                        
+                        Text("Upgrade to PRO")
+                            .foregroundColor(.appTextPrimary)
+                        
+                        Spacer()
+                        
+                        Image(systemName: AssetCatalog.Icons.chevronRight)
+                            .font(.caption.weight(.semibold))
+                            .foregroundColor(.appTextSecondary)
+                    }
+                }
+            }
+            
+            Button {
+                performRestorePurchases()
+            } label: {
+                HStack(spacing: Constants.Spacing.medium) {
+                    Image(systemName: AssetCatalog.Icons.arrowClockwise)
+                        .frame(width: Constants.Layout.pickerIconSize)
+                        .foregroundColor(.appAccent)
+                    
+                    Text("Restore Purchases")
+                        .foregroundColor(.appTextPrimary)
+                }
+            }
+            .disabled(viewModel.isPurchasing)
+        } header: {
+            Text("SUBSCRIPTION")
+        }
+    }
+    
     private var notificationsSection: some View {
         Section {
             Toggle("Notifications", isOn: $notificationsEnabled)
@@ -173,6 +252,36 @@ public struct SettingsView: View {
         }
     }
     
+#if DEBUG
+    private var debugSection: some View {
+        Section {
+            Toggle(
+                isOn: Binding(
+                    get: { viewModel.isPro },
+                    set: { newValue in
+                        viewModel.setDebugProStatus(newValue)
+                    }
+                )
+            ) {
+                HStack(spacing: Constants.Spacing.medium) {
+                    Image(systemName: AssetCatalog.Icons.wrenchAndScrewdriver)
+                        .frame(width: Constants.Layout.pickerIconSize)
+                        .foregroundColor(.appAccent)
+                    
+                    Text("Simulate PRO")
+                        .foregroundColor(.appTextPrimary)
+                }
+            }
+            .tint(.appAccent)
+        } header: {
+            Text("DEVELOPER (DEBUG)")
+        } footer: {
+            Text("Toggle PRO access locally without StoreKit/RevenueCat purchases.")
+                .font(.appCaption)
+        }
+    }
+#endif
+    
     // MARK: - Actions
     private func performResetData() {
         Task {
@@ -183,6 +292,21 @@ public struct SettingsView: View {
             } catch {
                 resetErrorMessage = error.localizedDescription
                 showingResetError = true
+            }
+        }
+    }
+    
+    private func performRestorePurchases() {
+        Task {
+            do {
+                try await viewModel.restorePurchases()
+                purchaseAlertTitle = "Purchases Restored"
+                purchaseAlertMessage = "Your CoverMyMemory PRO access is active."
+                showingPurchaseAlert = true
+            } catch {
+                purchaseAlertTitle = "Restore Failed"
+                purchaseAlertMessage = error.localizedDescription
+                showingPurchaseAlert = true
             }
         }
     }
