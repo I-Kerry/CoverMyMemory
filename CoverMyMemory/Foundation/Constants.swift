@@ -101,7 +101,7 @@ public enum Constants {
     }
     
     // MARK: - Monetization
-    public enum Monetization {
+    nonisolated public enum Monetization {
         public static let entitlementID: String = "pro"
         public static let proProductID: String = "covermymemory.pro.lifetime"
         public static let apiKeyInfoPlistKey: String = "REVENUECAT_API_KEY"

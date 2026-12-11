@@ -88,21 +88,24 @@ nonisolated public final class RevenueCatPurchaseManager: PurchaseManaging {
     
     @MainActor
     public init(
-        entitlementID: String = Constants.Monetization.entitlementID,
-        productID: String = Constants.Monetization.proProductID,
-        apiKey: String? = Bundle.main.object(forInfoDictionaryKey: Constants.Monetization.apiKeyInfoPlistKey) as? String,
+        entitlementID: String? = nil,
+        productID: String? = nil,
+        apiKey: String? = nil,
         preferencesStorage: UserPreferencesStorage? = nil
     ) {
+        let resolvedEntitlementID = entitlementID ?? Constants.Monetization.entitlementID
+        let resolvedProductID = productID ?? Constants.Monetization.proProductID
+        let resolvedRawKey = apiKey ?? (Bundle.main.object(forInfoDictionaryKey: Constants.Monetization.apiKeyInfoPlistKey) as? String)
         let resolvedStorage = preferencesStorage ?? UserDefaultsPreferencesStorage()
         let stateContainer = PurchaseStateContainer(preferencesStorage: resolvedStorage)
         
-        self.entitlementID = entitlementID
-        self.productID = productID
-        let trimmedKey = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.entitlementID = resolvedEntitlementID
+        self.productID = resolvedProductID
+        let trimmedKey = resolvedRawKey?.trimmingCharacters(in: .whitespacesAndNewlines)
         self.apiKey = (trimmedKey?.isEmpty == false) ? trimmedKey : nil
         self.state = stateContainer
         
-        self.delegateProxy = RevenueCatDelegateProxy(entitlementID: entitlementID) { isActive in
+        self.delegateProxy = RevenueCatDelegateProxy(entitlementID: resolvedEntitlementID) { isActive in
             stateContainer.updateProStatus(isActive)
         }
     }

@@ -8,12 +8,13 @@
 import SwiftUI
 import UIKit
 
+@MainActor
 struct MainTabBarWrapper: UIViewControllerRepresentable {
     @AppStorage(Constants.UserDefaultsKeys.selectedAppearance) private var selectedAppearance = "System"
     private let purchaseManager: any PurchaseManaging
     
     public final class Coordinator {
-        var appCoordinator = AppCoordinator()
+        let appCoordinator: AppCoordinator
         init(purchaseManager: any PurchaseManaging) {
             self.appCoordinator = AppCoordinator(purchaseManager: purchaseManager)
             appCoordinator.start()
