@@ -42,6 +42,9 @@ public final class UserNotificationsScheduler: NotificationScheduler {
         // Always cancel any existing pending and delivered notifications for this reminder first
         await cancelNotifications(for: reminder.id)
         
+        // Location-triggered reminders are scheduled exclusively via GeofenceScheduling
+        guard !reminder.isLocationReminder else { return }
+        
         // Respect global notification toggle via injected UserPreferencesStorage
         guard preferencesStorage.notificationsEnabled else { return }
         

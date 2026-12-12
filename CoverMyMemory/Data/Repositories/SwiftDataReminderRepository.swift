@@ -20,33 +20,6 @@ public final class SwiftDataReminderRepository: ReminderRepository {
         self.init(modelContext: AppDatabase.shared.context)
     }
     
-//    public func fetchReminders(for date: Date) async throws -> [Reminder] {
-//        let calendar = Calendar.current
-//        let startOfDay = calendar.startOfDay(for: date)
-//        
-//        let weekday = calendar.component(.weekday, from: date)
-//        
-//        let descriptor = FetchDescriptor<Reminder>(sortBy: [SortDescriptor(\.timeOptional, order: .forward)])
-//        let all = try modelContext.fetch(descriptor)
-//        
-//        let dateKey = Reminder.dateFormatter.string(from: date)
-//        
-//        return all.filter { reminder in
-//            if reminder.completedDates.contains(dateKey) {
-//                return true
-//            }
-//            
-//            let isSameRequiredDate = calendar.isDate(reminder.dateRequired, inSameDayAs: date)
-//            
-//            if reminder.repeatWeekdays.isEmpty {
-//                return isSameRequiredDate
-//            } else {
-//                let startDay = calendar.startOfDay(for: reminder.dateRequired)
-//                let repeatsOnWeekday = reminder.repeatWeekdays.contains(weekday)
-//                return isSameRequiredDate || (startOfDay >= startDay && repeatsOnWeekday)
-//            }
-//        }
-//    }
     public func fetchReminders(for date: Date) async throws -> [Reminder] {
         let calendar = Calendar.current
         let descriptor = FetchDescriptor<Reminder>(sortBy: [SortDescriptor(\.timeOptional, order: .forward)])
@@ -89,4 +62,20 @@ public final class SwiftDataReminderRepository: ReminderRepository {
         }
         try modelContext.save()
     }
+    
+    public func countGeofencedReminders() async -> Int {
+        do {
+            return try await fetchActiveGeofencedReminders().count
+        } catch {
+            return 0
+        }
+    }
+    
+    public func fetchActiveGeofencedReminders() async throws -> [Reminder] {
+        let predicate = #Predicate<Reminder> { $0.locationLatitude != nil }
+        let descriptor = FetchDescriptor<Reminder>(predicate: predicate)
+        let candidates = try modelContext.fetch(descriptor)
+        return candidates.filter { $0.isActiveGeofencedReminder() }
+    }
+    
 }
