@@ -47,6 +47,22 @@ public extension Color {
         }
     )
     
+    static let appCardSnoozing = Color(
+        UIColor { traitCollection in
+            traitCollection.userInterfaceStyle == .dark
+            ? UIColor(red: 0.25, green: 0.10, blue: 0.08, alpha: 1.0)
+            : UIColor(red: 1.0, green: 0.933, blue: 0.914, alpha: 1.0)
+        }
+    )
+    
+    static let appTextUrgent = Color(
+        UIColor { traitCollection in
+            traitCollection.userInterfaceStyle == .dark
+            ? UIColor(red: 1.0, green: 0.45, blue: 0.34, alpha: 1.0)
+            : UIColor(red: 0.85, green: 0.24, blue: 0.13, alpha: 1.0)
+        }
+    )
+    
     static let appDestructive = Color(red: 1.0, green: 0.231, blue: 0.188)
     static let appBorder = Color(UIColor.separator)
 }
