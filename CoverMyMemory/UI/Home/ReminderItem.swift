@@ -20,6 +20,8 @@ nonisolated public struct ReminderItem: Hashable, Sendable {
     public let hasPhoto: Bool
     public let rawDate: Date
     public let rawTime: Date?
+    public let isLocationReminder: Bool
+    public let locationBadgeText: String?
     
     public init(
         id: UUID,
@@ -33,7 +35,9 @@ nonisolated public struct ReminderItem: Hashable, Sendable {
         photoThumbData: Data?,
         hasPhoto: Bool,
         rawDate: Date,
-        rawTime: Date?
+        rawTime: Date?,
+        isLocationReminder: Bool = false,
+        locationBadgeText: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -47,5 +51,7 @@ nonisolated public struct ReminderItem: Hashable, Sendable {
         self.hasPhoto = hasPhoto
         self.rawDate = rawDate
         self.rawTime = rawTime
+        self.isLocationReminder = isLocationReminder
+        self.locationBadgeText = locationBadgeText
     }
 }

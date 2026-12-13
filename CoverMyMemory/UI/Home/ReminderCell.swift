@@ -10,9 +10,11 @@ import UIKit
 public final class ReminderCell: UITableViewCell {
     public static let reuseIdentifier = "ReminderCell"
     
+    // MARK: - Callbacks
     public var onThumbnailTap: ((Data) -> Void)?
     public var onCheckmarkTap: (() -> Void)?
     
+    // MARK: - UI Elements
     private let containerCardView: UIView = {
         let view = UIView()
         view.layer.cornerRadius = Constants.Radius.large
@@ -43,6 +45,7 @@ public final class ReminderCell: UITableViewCell {
         let label = UILabel()
         label.font = .appCaption
         label.textColor = .appTextSecondary
+        label.lineBreakMode = .byTruncatingTail
         label.translatesAutoresizingMaskIntoConstraints = false
         return label
     }()
@@ -82,9 +85,11 @@ public final class ReminderCell: UITableViewCell {
     
     private var currentThumbnailData: Data?
     
+    // MARK: - Constraints for Dynamic Content Width (Narrows when photo exists)
     private var contentTrailingToContainerConstraint: NSLayoutConstraint?
     private var contentTrailingToThumbnailConstraint: NSLayoutConstraint?
     
+    // MARK: - Initialization
     public override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
         selectionStyle = .none
@@ -97,6 +102,7 @@ public final class ReminderCell: UITableViewCell {
         fatalError("init(coder:) has not been implemented")
     }
     
+    // MARK: - Layout Configuration
     private func setupViews() {
         contentView.addSubview(containerCardView)
         
@@ -126,9 +132,11 @@ public final class ReminderCell: UITableViewCell {
             
             personNameLabel.topAnchor.constraint(equalTo: avatarImageView.topAnchor, constant: 2),
             personNameLabel.leadingAnchor.constraint(equalTo: avatarImageView.trailingAnchor, constant: Constants.Spacing.small),
+            personNameLabel.trailingAnchor.constraint(lessThanOrEqualTo: checkmarkButton.leadingAnchor, constant: -Constants.Spacing.xSmall),
             
             timeLabel.topAnchor.constraint(equalTo: personNameLabel.bottomAnchor, constant: 2),
             timeLabel.leadingAnchor.constraint(equalTo: personNameLabel.leadingAnchor),
+            timeLabel.trailingAnchor.constraint(lessThanOrEqualTo: checkmarkButton.leadingAnchor, constant: -Constants.Spacing.xSmall),
             
             checkmarkButton.topAnchor.constraint(equalTo: containerCardView.topAnchor, constant: Constants.Spacing.medium),
             checkmarkButton.trailingAnchor.constraint(equalTo: containerCardView.trailingAnchor, constant: -Constants.Spacing.medium),
@@ -154,17 +162,22 @@ public final class ReminderCell: UITableViewCell {
         contentTrailingToContainerConstraint?.isActive = true
     }
     
+    // MARK: - State Configuration
     public func configure(with item: ReminderItem) {
         self.currentThumbnailData = item.photoThumbData
         
         titleLabel.text = item.title
         personNameLabel.text = item.personName.map { "For \($0)" } ?? "For You"
         
-        if let time = item.timeFormatted {
-            //            timeLabel.text = item.isCompleted ? time : "\(time) · Today"
-            timeLabel.text = time
+        if item.isLocationReminder {
+            timeLabel.attributedText = makeLocationSubtitle(item.locationBadgeText ?? "Location reminder")
         } else {
-            timeLabel.text = "All day"
+            timeLabel.attributedText = nil
+            if let time = item.timeFormatted {
+                timeLabel.text = time
+            } else {
+                timeLabel.text = "All day"
+            }
         }
         
         if let thumbData = item.personThumbData, let image = UIImage(data: thumbData) {
@@ -214,9 +227,6 @@ public final class ReminderCell: UITableViewCell {
                 .withTintColor(UIColor.systemGray4, renderingMode: .alwaysOriginal)
             checkmarkButton.setImage(circleImage, for: .normal)
             
-            //            statusLabel.text = item.deadlineText ?? "No deadline"
-            //            statusLabel.textColor = .appTextSecondary
-            
             if !item.canBeCompleted {
                 statusLabel.text = item.deadlineText ?? "Scheduled"
             } else {
@@ -237,5 +247,26 @@ public final class ReminderCell: UITableViewCell {
         if let data = currentThumbnailData {
             onThumbnailTap?(data)
         }
+    }
+    
+    private func makeLocationSubtitle(_ locationText: String) -> NSAttributedString {
+        let result = NSMutableAttributedString()
+        let config = UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+        if let pinImage = UIImage(systemName: AssetCatalog.Icons.mappinAndEllipse, withConfiguration: config)?
+            .withTintColor(.appAccent, renderingMode: .alwaysOriginal) {
+            let attachment = NSTextAttachment()
+            attachment.image = pinImage
+            attachment.bounds = CGRect(x: 0, y: -1.5, width: pinImage.size.width, height: pinImage.size.height)
+            result.append(NSAttributedString(attachment: attachment))
+            result.append(NSAttributedString(string: " "))
+        }
+        result.append(NSAttributedString(
+            string: locationText,
+            attributes: [
+                .font: UIFont.appCaption,
+                .foregroundColor: UIColor.appAccent
+            ]
+        ))
+        return result
     }
 }

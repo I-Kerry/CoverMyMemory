@@ -12,14 +12,23 @@ public final class HomeCoordinator: Coordinator, PaywallPresenting {
     public var childCoordinators: [Coordinator] = []
     public var navigationController: UINavigationController
     private let purchaseManager: any PurchaseManaging
+    private let geofenceScheduler: GeofenceScheduling
     
-    public init(navigationController: UINavigationController, purchaseManager: (any PurchaseManaging)? = nil) {
+    public init(
+        navigationController: UINavigationController,
+        purchaseManager: (any PurchaseManaging)? = nil,
+        geofenceScheduler: GeofenceScheduling? = nil
+    ) {
         self.navigationController = navigationController
         self.purchaseManager = purchaseManager ?? PurchaseManagerFactory.makeDefault()
+        self.geofenceScheduler = geofenceScheduler ?? CoreLocationGeofenceScheduler()
     }
     
     public func start() {
-        let homeVM = HomeViewModel(purchaseManager: purchaseManager)
+        let homeVM = HomeViewModel(
+            geofenceScheduler: geofenceScheduler,
+            purchaseManager: purchaseManager
+        )
         let homeVC = HomeViewController(viewModel: homeVM)
         homeVC.coordinator = self
         navigationController.setViewControllers([homeVC], animated: true)
@@ -31,6 +40,7 @@ public final class HomeCoordinator: Coordinator, PaywallPresenting {
         
         let editorVM = ReminderEditorViewModel(
             reminderId: nil,
+            geofenceScheduler: geofenceScheduler,
             purchaseManager: purchaseManager,
             initialDate: selectedDate
         )
@@ -58,6 +68,7 @@ public final class HomeCoordinator: Coordinator, PaywallPresenting {
         
         let editorVM = ReminderEditorViewModel(
             reminderId: reminderId,
+            geofenceScheduler: geofenceScheduler,
             purchaseManager: purchaseManager
         )
         
@@ -85,7 +96,8 @@ public final class HomeCoordinator: Coordinator, PaywallPresenting {
         
         let completionView = CompletionSheetView(
             reminderId: reminderId,
-            targetDate: selectedDate
+            targetDate: selectedDate,
+            geofenceScheduler: geofenceScheduler
         ) { [weak homeVC] in
             Task { @MainActor [weak homeVC] in
                 await homeVC?.viewModel?.loadData()

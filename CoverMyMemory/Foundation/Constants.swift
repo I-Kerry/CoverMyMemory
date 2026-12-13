@@ -105,5 +105,16 @@ public enum Constants {
         public static let entitlementID: String = "pro"
         public static let proProductID: String = "covermymemory.pro.lifetime"
         public static let apiKeyInfoPlistKey: String = "REVENUECAT_API_KEY"
+        public static let freeGeofenceLimit: Int = 1
+    }
+    
+    // MARK: - Geofencing
+    public nonisolated enum Geofence {
+        public static let defaultRadius: Double = 100
+        public static let minRadius: Double = 100
+        public static let maxRadius: Double = 500
+        public static let radiusStep: Double = 25
+        public static let maxRegionsLimit: Int = 20
+        public static let notificationIdentifierPrefix: String = "geofence-"
     }
 }

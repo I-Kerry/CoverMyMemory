@@ -16,4 +16,6 @@ public protocol ReminderRepository: AnyObject {
     func update(_ reminder: Reminder) async throws
     func delete(_ reminder: Reminder) async throws
     func deleteAll() async throws
+    func countGeofencedReminders() async -> Int
+    func fetchActiveGeofencedReminders() async throws -> [Reminder]
 }
