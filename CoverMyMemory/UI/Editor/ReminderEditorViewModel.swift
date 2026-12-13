@@ -323,9 +323,12 @@ public final class ReminderEditorViewModel: ObservableObject {
     // MARK: - Persistence Actions
     @discardableResult
     public func save() async throws -> Reminder {
+        errorMessage = nil
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else {
-            throw NSError(domain: "ReminderEditor", code: 400, userInfo: [NSLocalizedDescriptionKey: "Reminder title cannot be empty."])
+            let error = NSError(domain: "ReminderEditor", code: 400, userInfo: [NSLocalizedDescriptionKey: "Reminder title cannot be empty."])
+            errorMessage = error.localizedDescription
+            throw error
         }
         
         switch triggerMode {

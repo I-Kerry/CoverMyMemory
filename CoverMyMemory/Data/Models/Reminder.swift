@@ -204,10 +204,7 @@ public final class Reminder {
         }
         
         if isLocationReminder {
-            guard calendar.isDateInToday(date) else {
-                return false
-            }
-            return isGeofenceActive(on: date, calendar: calendar)
+            return isLocationScheduled(on: date, calendar: calendar)
         }
         
         let targetDay = calendar.startOfDay(for: date)
@@ -225,7 +222,7 @@ public final class Reminder {
     }
     
     public var isSingleOccurrence: Bool {
-        repeatWeekdays.isEmpty && resolvedScheduledDates().count <= 1
+        !isLocationReminder && repeatWeekdays.isEmpty && resolvedScheduledDates().count <= 1
     }
     
     public var formattedScheduleSummary: String {
@@ -240,6 +237,7 @@ public final class Reminder {
         return (dates.first ?? dateRequired).formatted(date: .abbreviated, time: .omitted)
     }
     
+    // MARK: - Location / Geofence Helpers
     public var isLocationReminder: Bool {
         locationLatitude != nil && locationLongitude != nil && locationTriggerType != nil
     }
@@ -252,13 +250,29 @@ public final class Reminder {
         locationTriggerType.flatMap(LocationTriggerEvent.init(rawValue:)) ?? .arrive
     }
     
+    private func isLocationScheduled(on date: Date, calendar: Calendar) -> Bool {
+        let targetDay = calendar.startOfDay(for: date)
+        let todayStart = calendar.startOfDay(for: Date())
+        
+        switch resolvedGeofenceRepeatType {
+        case .never:
+            return calendar.isDate(targetDay, inSameDayAs: todayStart) && !isCompleted
+        case .always:
+            return targetDay >= todayStart
+        case .specificDays:
+            guard targetDay >= todayStart else { return false }
+            let weekday = calendar.component(.weekday, from: targetDay)
+            return repeatWeekdays.contains(weekday)
+        }
+    }
+    
     public func isActiveGeofencedReminder(on date: Date = Date()) -> Bool {
         guard locationLatitude != nil, locationLongitude != nil else { return false }
         switch resolvedGeofenceRepeatType {
         case .never:
             return !isCompleted
         case .always, .specificDays:
-            return !isCompleted(on: date)
+            return true
         }
     }
     
