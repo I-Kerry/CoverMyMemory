@@ -275,20 +275,6 @@ public final class HomeViewModel: ObservableObject {
             let timeStr = reminder.timeOptional.map { timeFormatter.string(from: $0) }
             let isLocation = reminder.isLocationReminder
             let locationBadge = isLocation ? (reminder.locationName ?? "Location") : nil
-            //            return ReminderItem(
-            //                id: reminder.id,
-            //                title: reminder.title,
-            //                personName: person?.name,
-            //                personThumbData: person?.photoThumbData,
-            //                timeFormatted: timeStr,
-            //                isCompleted: itemCompleted,
-            //                canBeCompleted: canComplete,
-            //                deadlineText: deadlineStr,
-            //                photoThumbData: reminder.photoThumbData,
-            //                hasPhoto: reminder.photoThumbData != nil,
-            //                rawDate: reminder.dateRequired,
-            //                rawTime: reminder.timeOptional
-            //            )
             
             let deadlineStr: String?
             if isLocation {

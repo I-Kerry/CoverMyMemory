@@ -122,21 +122,6 @@ public struct PersonPickerView: View {
             name: person.name,
             size: Constants.Layout.smallAvatarSize)
     }
-    
-//    private func createNewPerson() {
-//        let trimmed = newPersonName.trimmingCharacters(in: .whitespacesAndNewlines)
-//        guard !trimmed.isEmpty else { return }
-//        
-//        Task {
-//            do {
-//                try await viewModel.createNewPerson(name: trimmed)
-//                dismiss()
-//            } catch {
-//                errorMessage = error.localizedDescription
-//                showingErrorAlert = true
-//            }
-//        }
-//    }
 }
 
 #Preview {
