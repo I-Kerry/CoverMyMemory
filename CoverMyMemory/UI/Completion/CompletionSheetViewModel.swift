@@ -16,6 +16,7 @@ public final class CompletionSheetViewModel {
     private let personRepository: PersonRepository
     private let photoStorage: PhotoStorage
     private let notificationScheduler: NotificationScheduler
+    private let geofenceScheduler: GeofenceScheduling
     public let reminderId: UUID
     public let targetDate: Date
     
@@ -59,7 +60,8 @@ public final class CompletionSheetViewModel {
         reminderRepository: ReminderRepository? = nil,
         personRepository: PersonRepository? = nil,
         photoStorage: PhotoStorage? = nil,
-        notificationScheduler: NotificationScheduler? = nil
+        notificationScheduler: NotificationScheduler? = nil,
+        geofenceScheduler: GeofenceScheduling? = nil
     ) {
         self.reminderId = reminderId
         self.targetDate = targetDate
@@ -67,6 +69,7 @@ public final class CompletionSheetViewModel {
         self.personRepository = personRepository ?? SwiftDataPersonRepository()
         self.photoStorage = photoStorage ?? FilePhotoStorage()
         self.notificationScheduler = notificationScheduler ?? UserNotificationsScheduler()
+        self.geofenceScheduler = geofenceScheduler ?? CoreLocationGeofenceScheduler()
     }
     
     // MARK: - Data Loading
@@ -143,6 +146,15 @@ public final class CompletionSheetViewModel {
         reminder.completedAt = Date()
         
         try await reminderRepository.update(reminder)
+        
+        if reminder.isLocationReminder {
+            await notificationScheduler.cancelNotifications(for: reminder.id)
+            await geofenceScheduler.removeGeofence(for: reminder.id)
+        } else if reminder.isSingleOccurrence {
+            await notificationScheduler.cancelNotifications(for: reminder.id)
+        } else {
+            try? await notificationScheduler.scheduleNotifications(for: reminder, personName: person?.name)
+        }
         
         if reminder.repeatWeekdays.isEmpty {
             await notificationScheduler.cancelNotifications(for: reminder.id)

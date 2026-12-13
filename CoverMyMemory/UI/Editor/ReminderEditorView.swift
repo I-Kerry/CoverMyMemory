@@ -10,8 +10,10 @@ import SwiftUI
 public struct ReminderEditorView: View {
     @ObservedObject public var viewModel: ReminderEditorViewModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     
     @State private var showingPersonPicker = false
+    @State private var showingLocationPicker = false
     @State private var showingDeleteConfirmation = false
     @State private var showingErrorAlert = false
     @State private var isSaving = false
@@ -34,19 +36,34 @@ public struct ReminderEditorView: View {
                 
                 titleSection
                 
-                ReminderScheduleSection(
-                    selectedDateComponents: $viewModel.selectedDateComponents,
-                    hasTime: $viewModel.hasTime,
-                    time: $viewModel.time
-                )
+                triggerTypeSection
                 
-                urgencySection
-                
-                WeekdayRecurrenceMenu(
-                    selectedWeekdays: viewModel.repeatWeekdays,
-                    onToggleWeekday: { viewModel.toggleWeekday($0) },
-                    onClearWeekdays: { viewModel.clearWeekdays() }
-                )
+                if viewModel.triggerMode == .time {
+                    ReminderScheduleSection(
+                        selectedDateComponents: $viewModel.selectedDateComponents,
+                        hasTime: $viewModel.hasTime,
+                        time: $viewModel.time
+                    )
+                    
+                    urgencySection
+                    
+                    WeekdayRecurrenceMenu(
+                        selectedWeekdays: viewModel.repeatWeekdays,
+                        onToggleWeekday: { viewModel.toggleWeekday($0) },
+                        onClearWeekdays: { viewModel.clearWeekdays() }
+                    )
+                } else {
+                    ReminderLocationSection(
+                        selectedLocation: viewModel.selectedLocation,
+                        radius: $viewModel.locationRadius,
+                        triggerEvent: $viewModel.locationTriggerEvent,
+                        repeatType: $viewModel.geofenceRepeatType,
+                        selectedWeekdays: viewModel.geofenceWeekdays,
+                        statusHint: viewModel.geofenceStatusHint,
+                        onSelectLocation: { showingLocationPicker = true },
+                        onToggleWeekday: { viewModel.toggleGeofenceWeekday($0) }
+                    )
+                }
                 
                 if viewModel.isEditMode {
                     deleteSection
@@ -72,6 +89,17 @@ public struct ReminderEditorView: View {
             .sheet(isPresented: $showingPersonPicker) {
                 PersonPickerView(viewModel: viewModel)
             }
+            .sheet(isPresented: $showingLocationPicker) {
+                LocationPickerView(
+                    initialLocation: viewModel.selectedLocation,
+                    initialRadius: viewModel.locationRadius
+                ) { selected, radius in
+                    viewModel.updateSelectedLocation(selected, radius: radius)
+                }
+            }
+            .sheet(isPresented: $viewModel.showingAlwaysPermissionOnboarding) {
+                LocationAlwaysOnboardingView()
+            }
             .confirmationDialog(
                 "Delete Reminder",
                 isPresented: $showingDeleteConfirmation,
@@ -89,6 +117,11 @@ public struct ReminderEditorView: View {
             } message: {
                 Text(viewModel.errorMessage ?? "An unexpected error occurred.")
             }
+            .onChange(of: scenePhase) { _, newPhase in
+                if newPhase == .active {
+                    viewModel.refreshLocationStatusHint()
+                }
+            }
             .task {
                 await viewModel.loadData()
             }
@@ -103,6 +136,25 @@ public struct ReminderEditorView: View {
                 .autocorrectionDisabled(false)
         } header: {
             Text("Reminder Title")
+        }
+    }
+    
+    private var triggerTypeSection: some View {
+        Section {
+            Picker("Trigger Type", selection: $viewModel.triggerMode.animation()) {
+                ForEach(ReminderTriggerMode.allCases) { mode in
+                    Text(mode.displayTitle).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+        } header: {
+            Text("Trigger Type")
+        } footer: {
+            if viewModel.triggerMode == .location && !viewModel.isPro && !viewModel.isEditMode {
+                Text("Free plan includes 1 active location reminder. Upgrade to PRO for unlimited locations.")
+                    .font(.appCaption)
+                    .foregroundColor(.appTextSecondary)
+            }
         }
     }
     
@@ -154,8 +206,17 @@ public struct ReminderEditorView: View {
                 isSaving = false
                 dismiss()
                 onDismissOrSaved?()
+            } catch let saveError as ReminderEditorSaveError {
+                isSaving = false
+                switch saveError {
+                case .paywallRequired, .alwaysPermissionRequired:
+                    break
+                }
             } catch {
                 isSaving = false
+                if viewModel.errorMessage == nil {
+                    viewModel.errorMessage = error.localizedDescription
+                }
                 showingErrorAlert = true
             }
         }
@@ -168,6 +229,9 @@ public struct ReminderEditorView: View {
                 dismiss()
                 onDismissOrSaved?()
             } catch {
+                if viewModel.errorMessage == nil {
+                    viewModel.errorMessage = error.localizedDescription
+                }
                 showingErrorAlert = true
             }
         }

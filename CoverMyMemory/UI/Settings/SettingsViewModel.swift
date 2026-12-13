@@ -14,6 +14,7 @@ public final class SettingsViewModel {
     
     private let preferencesStorage: UserPreferencesStorage
     private let notificationScheduler: NotificationScheduler
+    private let geofenceScheduler: GeofenceScheduling
     private let notificationSyncService: NotificationSyncService
     private let reminderRepository: ReminderRepository
     private let personRepository: PersonRepository
@@ -49,6 +50,7 @@ public final class SettingsViewModel {
     public init(
         preferencesStorage: UserPreferencesStorage? = nil,
         notificationScheduler: NotificationScheduler? = nil,
+        geofenceScheduler: GeofenceScheduling? = nil,
         notificationSyncService: NotificationSyncService? = nil,
         reminderRepository: ReminderRepository? = nil,
         personRepository: PersonRepository? = nil,
@@ -58,12 +60,15 @@ public final class SettingsViewModel {
     ) {
         let storage = preferencesStorage ?? UserDefaultsPreferencesStorage()
         let scheduler = notificationScheduler ?? UserNotificationsScheduler(preferencesStorage: storage)
+        let resolvedGeofenceScheduler = geofenceScheduler ?? CoreLocationGeofenceScheduler(preferencesStorage: storage)
         let resolvedPurchaseManager = purchaseManager ?? PurchaseManagerFactory.makeDefault(preferencesStorage: storage)
         
         self.preferencesStorage = storage
         self.notificationScheduler = scheduler
+        self.geofenceScheduler = resolvedGeofenceScheduler
         self.notificationSyncService = notificationSyncService ?? NotificationSyncService(
             notificationScheduler: scheduler,
+            geofenceScheduler: resolvedGeofenceScheduler,
             preferencesStorage: storage
         )
         self.reminderRepository = reminderRepository ?? SwiftDataReminderRepository()
@@ -104,6 +109,7 @@ public final class SettingsViewModel {
             await notificationSyncService.syncAllNotifications()
         } else {
             await notificationScheduler.cancelAllNotifications()
+            await geofenceScheduler.removeAllGeofences()
         }
     }
     
@@ -140,6 +146,7 @@ public final class SettingsViewModel {
         defer { isResetting = false }
         
         await notificationScheduler.cancelAllNotifications()
+        await geofenceScheduler.removeAllGeofences()
         try await reminderRepository.deleteAll()
         try await personRepository.deleteAll()
         try await photoStorage.deleteAllPhotos()

@@ -28,6 +28,7 @@ public final class HomeViewModel: ObservableObject {
     private let personRepository: PersonRepository
     private let photoStorage: PhotoStorage
     private let notificationScheduler: NotificationScheduler
+    private let geofenceScheduler: GeofenceScheduling
     private let purchaseManager: any PurchaseManaging
     private let observationTaskLock = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
     
@@ -68,6 +69,7 @@ public final class HomeViewModel: ObservableObject {
         personRepository: PersonRepository? = nil,
         photoStorage: PhotoStorage? = nil,
         notificationScheduler: NotificationScheduler? = nil,
+        geofenceScheduler: GeofenceScheduling? = nil,
         purchaseManager: (any PurchaseManaging)? = nil,
         initialDate: Date = Date()
     ) {
@@ -77,6 +79,8 @@ public final class HomeViewModel: ObservableObject {
         self.reminderRepository = reminderRepository ?? SwiftDataReminderRepository()
         self.personRepository = personRepository ?? SwiftDataPersonRepository()
         self.notificationScheduler = notificationScheduler ?? UserNotificationsScheduler()
+        self.geofenceScheduler = geofenceScheduler ?? CoreLocationGeofenceScheduler()
+        
         let resolvedPurchaseManager = purchaseManager ?? PurchaseManagerFactory.makeDefault()
         self.purchaseManager = resolvedPurchaseManager
         self.isPro = resolvedPurchaseManager.isPro
@@ -164,7 +168,15 @@ public final class HomeViewModel: ObservableObject {
         try? await reminderRepository.update(reminder)
         
         let personName = reminder.personID.flatMap { peopleCache[$0]?.name }
-        if reminder.isSingleOccurrence && isNowCompleted {
+        
+        if reminder.isLocationReminder {
+            await notificationScheduler.cancelNotifications(for: reminder.id)
+            if reminder.isGeofenceActive() && geofenceScheduler.authorizationState() == .authorizedAlways {
+                try? await geofenceScheduler.scheduleGeofence(for: reminder, personName: personName)
+            } else {
+                await geofenceScheduler.removeGeofence(for: reminder.id)
+            }
+        } else if reminder.isSingleOccurrence && isNowCompleted {
             await notificationScheduler.cancelNotifications(for: reminder.id)
         } else {
             try? await notificationScheduler.scheduleNotifications(for: reminder, personName: personName)
@@ -178,13 +190,21 @@ public final class HomeViewModel: ObservableObject {
         reminder.title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
         try? await reminderRepository.update(reminder)
         let personName = reminder.personID.flatMap { peopleCache[$0]?.name }
-        try? await notificationScheduler.scheduleNotifications(for: reminder, personName: personName)
+        
+        if reminder.isLocationReminder {
+            if reminder.isGeofenceActive() && geofenceScheduler.authorizationState() == .authorizedAlways {
+                try? await geofenceScheduler.scheduleGeofence(for: reminder, personName: personName)
+            }
+        } else {
+            try? await notificationScheduler.scheduleNotifications(for: reminder, personName: personName)
+        }
         applyFilterAndSort()
     }
     
     public func deleteReminder(id: UUID) async {
         guard let reminder = rawReminders.first(where: { $0.id == id }) else { return }
         await notificationScheduler.cancelNotifications(for: id)
+        await geofenceScheduler.removeGeofence(for: id)
         if let fileName = reminder.photoFileName {
             try? await photoStorage.deletePhoto(fileName: fileName)
         }
@@ -253,9 +273,41 @@ public final class HomeViewModel: ObservableObject {
         self.displayedItems = sorted.map { reminder in
             let person = reminder.personID.flatMap { peopleCache[$0] }
             let timeStr = reminder.timeOptional.map { timeFormatter.string(from: $0) }
-            let deadlineStr = reminder.deadlineEnabled && reminder.timeOptional != nil
-            ? "Deadline \(timeStr ?? "")"
-            : nil
+            let isLocation = reminder.isLocationReminder
+            let locationBadge = isLocation ? (reminder.locationName ?? "Location") : nil
+            //            return ReminderItem(
+            //                id: reminder.id,
+            //                title: reminder.title,
+            //                personName: person?.name,
+            //                personThumbData: person?.photoThumbData,
+            //                timeFormatted: timeStr,
+            //                isCompleted: itemCompleted,
+            //                canBeCompleted: canComplete,
+            //                deadlineText: deadlineStr,
+            //                photoThumbData: reminder.photoThumbData,
+            //                hasPhoto: reminder.photoThumbData != nil,
+            //                rawDate: reminder.dateRequired,
+            //                rawTime: reminder.timeOptional
+            //            )
+            
+            let deadlineStr: String?
+            if isLocation {
+                let radiusMeters = Int(reminder.locationRadius ?? Constants.Geofence.defaultRadius)
+                let baseSummary = "\(reminder.resolvedLocationEvent.shortBadgeTitle) • \(radiusMeters) m"
+                switch reminder.resolvedGeofenceRepeatType {
+                case .never:
+                    deadlineStr = baseSummary
+                case .always:
+                    deadlineStr = "\(baseSummary) • Every time"
+                case .specificDays:
+                    deadlineStr = reminder.repeatWeekdays.isEmpty ? baseSummary : "\(baseSummary) • Repeating"
+                }
+            } else {
+                deadlineStr = reminder.deadlineEnabled && reminder.timeOptional != nil
+                ? "Deadline \(timeStr ?? "")"
+                : nil
+            }
+            
             let itemCompleted = reminder.isCompleted(on: selectedDate)
             
             return ReminderItem(
@@ -270,7 +322,9 @@ public final class HomeViewModel: ObservableObject {
                 photoThumbData: reminder.photoThumbData,
                 hasPhoto: reminder.photoThumbData != nil,
                 rawDate: reminder.dateRequired,
-                rawTime: reminder.timeOptional
+                rawTime: reminder.timeOptional,
+                isLocationReminder: isLocation,
+                locationBadgeText: locationBadge
             )
         }
     }

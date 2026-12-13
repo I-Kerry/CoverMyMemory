@@ -7,6 +7,7 @@
 
 import SwiftUI
 import PhotosUI
+import AVFoundation
 
 public struct CompletionSheetView: View {
     @Environment(\.dismiss) private var dismiss
@@ -22,11 +23,16 @@ public struct CompletionSheetView: View {
     public init(
         reminderId: UUID,
         targetDate: Date = Date(),
+        geofenceScheduler: GeofenceScheduling? = nil,
         viewModel: CompletionSheetViewModel? = nil,
         onCompleted: (() -> Void)? = nil
     ) {
         self.onCompleted = onCompleted
-        _viewModel = State(wrappedValue: viewModel ?? CompletionSheetViewModel(reminderId: reminderId, targetDate: targetDate))
+        _viewModel = State(wrappedValue: viewModel ?? CompletionSheetViewModel(
+            reminderId: reminderId,
+            targetDate: targetDate,
+            geofenceScheduler: geofenceScheduler
+        ))
     }
     
     public var body: some View {
