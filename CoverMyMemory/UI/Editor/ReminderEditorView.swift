@@ -45,6 +45,15 @@ public struct ReminderEditorView: View {
                         time: $viewModel.time
                     )
                     
+                    if viewModel.hasTime {
+                        ReminderSnoozeSection(
+                            isSnoozeEnabled: $viewModel.isSnoozeEnabled,
+                            interval: $viewModel.snoozeInterval,
+                            isPro: viewModel.isPro,
+                            onLockedTap: { viewModel.requestPaywall() }
+                        )
+                    }
+                    
                     urgencySection
                     
                     WeekdayRecurrenceMenu(
@@ -236,8 +245,4 @@ public struct ReminderEditorView: View {
             }
         }
     }
-}
-
-#Preview {
-    ReminderEditorView(viewModel: ReminderEditorViewModel(), onDismissOrSaved: {})
 }

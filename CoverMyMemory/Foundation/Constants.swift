@@ -120,7 +120,7 @@ public enum Constants {
     
     // MARK: - Snooze Loop Notifications
     public nonisolated enum Snooze {
-        public static let defaultIntervalMinutes: Int = 5
+        public static let defaultIntervalMinutes: Int = 10
         public static let futureSlotCount: Int = 10
         public static let pendingGuardLimit: Int = 60
         public static let maxSystemPendingLimit: Int = 64
