@@ -117,4 +117,17 @@ public enum Constants {
         public static let maxRegionsLimit: Int = 20
         public static let notificationIdentifierPrefix: String = "geofence-"
     }
+    
+    // MARK: - Snooze Loop Notifications
+    public nonisolated enum Snooze {
+        public static let defaultIntervalMinutes: Int = 10
+        public static let futureSlotCount: Int = 10
+        public static let pendingGuardLimit: Int = 60
+        public static let maxSystemPendingLimit: Int = 64
+        public static let preDeadlineLeadSeconds: TimeInterval = 3600
+        public static let categoryIdentifier: String = "REMINDER_SNOOZE_ACTIONS"
+        public static let markDoneActionIdentifier: String = "REMINDER_MARK_DONE_ACTION"
+        public static let identifierPrefix: String = "snooze-"
+        public static let reminderDidCompleteNotification: String = "CoverMyMemoryReminderDidCompleteFromNotification"
+    }
 }

@@ -13,6 +13,11 @@ struct CoverMyMemoryApp: App {
     @AppStorage(Constants.UserDefaultsKeys.selectedAppearance) private var selectedAppearance = "System"
     @Environment(\.scenePhase) private var scenePhase
     private let purchaseManager: any PurchaseManaging = PurchaseManagerFactory.makeDefault()
+    private let notificationActionHandler = NotificationActionHandler()
+    
+    init() {
+        notificationActionHandler.configure()
+    }
     
     var body: some Scene {
         WindowGroup {

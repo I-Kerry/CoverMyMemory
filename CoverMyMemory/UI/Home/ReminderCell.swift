@@ -171,6 +171,8 @@ public final class ReminderCell: UITableViewCell {
         
         if item.isLocationReminder {
             timeLabel.attributedText = makeLocationSubtitle(item.locationBadgeText ?? "Location reminder")
+        } else if !item.isCompleted && item.isSnoozeActive {
+            timeLabel.attributedText = makeSnoozingTimeSubtitle(item.timeFormatted ?? "All day")
         } else {
             timeLabel.attributedText = nil
             if let time = item.timeFormatted {
@@ -216,7 +218,7 @@ public final class ReminderCell: UITableViewCell {
                 contentTrailingToContainerConstraint?.isActive = true
             }
         } else {
-            containerCardView.backgroundColor = .appCardBackground
+            containerCardView.backgroundColor = item.isSnoozeActive ? .appCardSnoozing : .appCardBackground
             thumbnailImageView.isHidden = true
             
             checkmarkButton.isEnabled = item.canBeCompleted
@@ -232,7 +234,7 @@ public final class ReminderCell: UITableViewCell {
             } else {
                 statusLabel.text = item.deadlineText ?? "No deadline"
             }
-            statusLabel.textColor = .appTextSecondary
+            statusLabel.textColor = item.isSnoozeActive ? .appTextUrgent : .appTextSecondary
             
             contentTrailingToThumbnailConstraint?.isActive = false
             contentTrailingToContainerConstraint?.isActive = true
@@ -267,6 +269,25 @@ public final class ReminderCell: UITableViewCell {
                 .foregroundColor: UIColor.appAccent
             ]
         ))
+        return result
+    }
+    
+    private func makeSnoozingTimeSubtitle(_ timeText: String) -> NSAttributedString {
+        let result = NSMutableAttributedString(
+            string: "\(timeText) ",
+            attributes: [
+                .font: UIFont.appCaption,
+                .foregroundColor: UIColor.appTextUrgent
+            ]
+        )
+        let config = UIImage.SymbolConfiguration(pointSize: 10.5, weight: .semibold)
+        if let repeatIcon = UIImage(systemName: AssetCatalog.Icons.arrowClockwise, withConfiguration: config)?
+            .withTintColor(.appTextUrgent, renderingMode: .alwaysOriginal) {
+            let attachment = NSTextAttachment()
+            attachment.image = repeatIcon
+            attachment.bounds = CGRect(x: 0, y: -1.2, width: repeatIcon.size.width, height: repeatIcon.size.height)
+            result.append(NSAttributedString(attachment: attachment))
+        }
         return result
     }
 }

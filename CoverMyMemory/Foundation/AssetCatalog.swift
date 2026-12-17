@@ -51,5 +51,7 @@ public enum AssetCatalog {
         public static let mappinAndEllipse = "mappin.and.ellipse"
         public static let magnifyingglass = "magnifyingglass"
         public static let exclamationmarkTriangleFill = "exclamationmark.triangle.fill"
+        public static let lockFill = "lock.fill"
+        public static let bellBadgeFill = "bell.badge.fill"
     }
 }

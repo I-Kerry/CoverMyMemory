@@ -52,9 +52,17 @@ public final class ReminderEditorViewModel: ObservableObject {
             validate()
         }
     }
-    @Published public var hasTime = false
+    @Published public var hasTime = false {
+        didSet {
+            if !hasTime && isSnoozeEnabled {
+                isSnoozeEnabled = false
+            }
+        }
+    }
     @Published public var time: Date
     @Published public var deadlineEnabled = true
+    @Published public var isSnoozeEnabled = false
+    @Published public var snoozeInterval: SnoozeIntervalOption = .ten
     @Published public var repeatWeekdays: [Int] = []
     
     // MARK: - Location Trigger State
@@ -196,9 +204,12 @@ public final class ReminderEditorViewModel: ObservableObject {
                         if let timeOptional = reminder.timeOptional {
                             self.hasTime = true
                             self.time = timeOptional
+                            self.isSnoozeEnabled = reminder.isSnoozeEnabled
+                            self.snoozeInterval = reminder.resolvedSnoozeInterval
                         } else {
                             self.hasTime = false
                             self.time = reminder.dateRequired
+                            self.isSnoozeEnabled = false
                         }
                     }
                     
@@ -348,6 +359,19 @@ public final class ReminderEditorViewModel: ObservableObject {
         }
         let dateKeys = sortedDates.map { Reminder.dateFormatter.string(from: $0) }
         let optionalTime: Date? = hasTime ? time : nil
+        let effectiveSnoozeEnabled = hasTime && isSnoozeEnabled && isPro
+        
+        if effectiveSnoozeEnabled {
+            let currentPending = await notificationScheduler.pendingNotificationCount(excluding: reminderId)
+            if currentPending > Constants.Snooze.pendingGuardLimit {
+                let limitError = NotificationScheduleError.pendingLimitExceeded(
+                    current: currentPending,
+                    limit: Constants.Snooze.pendingGuardLimit
+                )
+                errorMessage = limitError.localizedDescription
+                throw limitError
+            }
+        }
         
         if let id = reminderId {
             guard let reminder = try await reminderRepository.fetch(by: id) else {
@@ -363,6 +387,8 @@ public final class ReminderEditorViewModel: ObservableObject {
             reminder.deadlineEnabled = deadlineEnabled
             reminder.repeatWeekdays = repeatWeekdays
             reminder.personID = selectedPerson?.id
+            reminder.isSnoozeEnabled = effectiveSnoozeEnabled
+            reminder.snoozeIntervalMinutes = snoozeInterval.rawValue
             
             reminder.locationName = nil
             reminder.locationLatitude = nil
@@ -373,7 +399,11 @@ public final class ReminderEditorViewModel: ObservableObject {
             
             try await reminderRepository.update(reminder)
             await geofenceScheduler.removeGeofence(for: reminder.id)
-            try? await notificationScheduler.scheduleNotifications(for: reminder, personName: selectedPerson?.name)
+            if effectiveSnoozeEnabled {
+                try? await notificationScheduler.scheduleSnoozeLoop(for: reminder, personName: selectedPerson?.name)
+            } else {
+                try? await notificationScheduler.scheduleNotifications(for: reminder, personName: selectedPerson?.name)
+            }
             return reminder
         } else {
             let newReminder = Reminder(
@@ -383,11 +413,17 @@ public final class ReminderEditorViewModel: ObservableObject {
                 timeOptional: optionalTime,
                 deadlineEnabled: deadlineEnabled,
                 repeatWeekdays: repeatWeekdays,
-                scheduledDateKeys: dateKeys
+                scheduledDateKeys: dateKeys,
+                isSnoozeEnabled: effectiveSnoozeEnabled,
+                snoozeIntervalMinutes: snoozeInterval.rawValue
             )
             
             try await reminderRepository.save(newReminder)
-            try? await notificationScheduler.scheduleNotifications(for: newReminder, personName: selectedPerson?.name)
+            if effectiveSnoozeEnabled {
+                try? await notificationScheduler.scheduleSnoozeLoop(for: newReminder, personName: selectedPerson?.name)
+            } else {
+                try? await notificationScheduler.scheduleNotifications(for: newReminder, personName: selectedPerson?.name)
+            }
             return newReminder
         }
     }
@@ -454,6 +490,7 @@ public final class ReminderEditorViewModel: ObservableObject {
             reminder.locationRadius = locationRadius
             reminder.locationTriggerType = locationTriggerEvent.rawValue
             reminder.geofenceRepeatType = geofenceRepeatType.rawValue
+            reminder.isSnoozeEnabled = false
             
             try await reminderRepository.update(reminder)
             savedReminder = reminder

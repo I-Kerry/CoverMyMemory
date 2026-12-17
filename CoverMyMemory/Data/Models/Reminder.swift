@@ -59,6 +59,20 @@ public nonisolated enum GeofenceRepeatType: String, CaseIterable, Sendable, Iden
     }
 }
 
+public nonisolated enum SnoozeIntervalOption: Int, CaseIterable, Sendable, Identifiable {
+    case five = 5	
+    case ten = 10
+    case fifteen = 15
+    case thirty = 30
+    case sixty = 60
+    
+    public var id: Int { rawValue }
+    
+    public var shortTitle: String {
+        "\(rawValue)m"
+    }
+}
+
 @Model
 public final class Reminder {
     @Attribute(.unique) public var id: UUID
@@ -66,10 +80,10 @@ public final class Reminder {
     public var personID: UUID?
     public var dateRequired: Date
     public var timeOptional: Date?
-    public var deadlineEnabled: Bool = true
+    public var deadlineEnabled = true
     public var repeatWeekdays: [Int] = []
     public var scheduledDateKeys: [String] = []
-    public var isCompleted: Bool = false
+    public var isCompleted = false
     public var completedDates: [String] = []
     public var createdAt: Date = Date()
     public var completedAt: Date? = nil
@@ -81,6 +95,8 @@ public final class Reminder {
     public var locationRadius: Double? = 100
     public var locationTriggerType: String? = nil
     public var geofenceRepeatType: String = "never"
+    public var isSnoozeEnabled = false
+    public var snoozeIntervalMinutes: Int = 10
     
     public init(
         id: UUID = UUID(),
@@ -102,7 +118,9 @@ public final class Reminder {
         locationLongitude: Double? = nil,
         locationRadius: Double? = 100,
         locationTriggerType: String? = nil,
-        geofenceRepeatType: String = "never"
+        geofenceRepeatType: String = "never",
+        isSnoozeEnabled: Bool = false,
+        snoozeIntervalMinutes: Int = Constants.Snooze.defaultIntervalMinutes
     ) {
         self.id = id
         self.title = title
@@ -123,6 +141,8 @@ public final class Reminder {
         self.locationRadius = locationRadius
         self.locationTriggerType = locationTriggerType
         self.geofenceRepeatType = geofenceRepeatType
+        self.isSnoozeEnabled = isSnoozeEnabled
+        self.snoozeIntervalMinutes = snoozeIntervalMinutes
         
         if scheduledDateKeys.isEmpty {
             self.scheduledDateKeys = [Reminder.dateFormatter.string(from: dateRequired)]
@@ -288,5 +308,34 @@ public final class Reminder {
             let weekday = calendar.component(.weekday, from: date)
             return repeatWeekdays.contains(weekday) && !isCompleted(on: date)
         }
+    }
+    
+    // MARK: - Snooze Loop Helpers
+    public var resolvedSnoozeInterval: SnoozeIntervalOption {
+        SnoozeIntervalOption(rawValue: snoozeIntervalMinutes) ?? .ten
+    }
+    
+    public var resolvedSnoozeIntervalSeconds: TimeInterval {
+        TimeInterval(resolvedSnoozeInterval.rawValue * 60)
+    }
+    
+    public func dueDate(on day: Date, calendar: Calendar = .current) -> Date? {
+        guard !isLocationReminder, let customTime = timeOptional else { return nil }
+        var components = calendar.dateComponents([.year, .month, .day], from: day)
+        components.hour = calendar.component(.hour, from: customTime)
+        components.minute = calendar.component(.minute, from: customTime)
+        components.second = 0
+        return calendar.date(from: components)
+    }
+    
+    public func isSnoozeLoopActive(on selectedDate: Date, now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard !isLocationReminder,
+              isSnoozeEnabled,
+              !isCompleted(on: selectedDate),
+              calendar.isDate(selectedDate, inSameDayAs: now),
+              let deadline = dueDate(on: selectedDate, calendar: calendar) else {
+            return false
+        }
+        return now >= deadline
     }
 }

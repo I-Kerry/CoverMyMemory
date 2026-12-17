@@ -53,6 +53,9 @@ public final class NotificationSyncService {
                     } else {
                         await geofenceScheduler.removeGeofence(for: reminder.id)
                     }
+                } else if reminder.isSnoozeEnabled && reminder.timeOptional != nil {
+                    await geofenceScheduler.removeGeofence(for: reminder.id)
+                    try? await notificationScheduler.scheduleSnoozeLoop(for: reminder, personName: personName)
                 } else {
                     await geofenceScheduler.removeGeofence(for: reminder.id)
                     try? await notificationScheduler.scheduleNotifications(for: reminder, personName: personName)

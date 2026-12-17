@@ -5,7 +5,7 @@
 //  Created by Kirill Maidanovich on 01.11.2026.
 //
 
-import Foundation
+import UIKit
 import Combine
 import os
 
@@ -31,6 +31,8 @@ public final class HomeViewModel: ObservableObject {
     private let geofenceScheduler: GeofenceScheduling
     private let purchaseManager: any PurchaseManaging
     private let observationTaskLock = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
+    private let snoozeWakeTaskLock = OSAllocatedUnfairLock<Task<Void, Never>?>(initialState: nil)
+    private var notificationCancellables = Set<AnyCancellable>()
     
     private let navDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -94,6 +96,10 @@ public final class HomeViewModel: ObservableObject {
             task?.cancel()
             task = nil
         }
+        snoozeWakeTaskLock.withLock { task in
+            task?.cancel()
+            task = nil
+        }
     }
     
     private func observePurchaseStatus() {
@@ -105,6 +111,27 @@ public final class HomeViewModel: ObservableObject {
             }
         }
         observationTaskLock.withLock { $0 = task }
+    }
+    
+    private func observeNotificationCompletions() {
+        let center = NotificationCenter.default
+        center.publisher(for: Notification.Name(Constants.Snooze.reminderDidCompleteNotification))
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    await self?.loadData()
+                }
+            }
+            .store(in: &notificationCancellables)
+        
+        center.publisher(for: UIApplication.willEnterForegroundNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    await self?.loadData()
+                }
+            }
+            .store(in: &notificationCancellables)
     }
     
     public func loadData() async {
@@ -295,6 +322,7 @@ public final class HomeViewModel: ObservableObject {
             }
             
             let itemCompleted = reminder.isCompleted(on: selectedDate)
+            let snoozeActive = reminder.isSnoozeLoopActive(on: selectedDate)
             
             return ReminderItem(
                 id: reminder.id,
@@ -310,9 +338,39 @@ public final class HomeViewModel: ObservableObject {
                 rawDate: reminder.dateRequired,
                 rawTime: reminder.timeOptional,
                 isLocationReminder: isLocation,
-                locationBadgeText: locationBadge
+                locationBadgeText: locationBadge,
+                isSnoozeActive: snoozeActive
             )
         }
+        
+        scheduleNextSnoozeDeadlineRefresh()
+    }
+    
+    private func scheduleNextSnoozeDeadlineRefresh() {
+        snoozeWakeTaskLock.withLock { task in
+            task?.cancel()
+            task = nil
+        }
+        
+        let now = Date()
+        let calendar = Calendar.current
+        guard calendar.isDate(selectedDate, inSameDayAs: now) else { return }
+        
+        let nextDeadline = rawReminders
+            .filter { $0.isSnoozeEnabled && !$0.isLocationReminder && !$0.isCompleted(on: selectedDate) }
+            .compactMap { $0.dueDate(on: selectedDate, calendar: calendar) }
+            .filter { $0 > now }
+            .min()
+        
+        guard let nextDeadline else { return }
+        let delaySeconds = max(0.5, nextDeadline.timeIntervalSince(now) + 0.5)
+        
+        let wakeTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(delaySeconds))
+            guard let self, !Task.isCancelled else { return }
+            self.applyFilterAndSort()
+        }
+        snoozeWakeTaskLock.withLock { $0 = wakeTask }
     }
     
     private func compareByTime(_ lhs: Reminder, _ rhs: Reminder) -> Bool {
