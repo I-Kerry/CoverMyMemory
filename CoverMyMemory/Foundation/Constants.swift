@@ -130,4 +130,13 @@ public enum Constants {
         public static let identifierPrefix: String = "snooze-"
         public static let reminderDidCompleteNotification: String = "CoverMyMemoryReminderDidCompleteFromNotification"
     }
+    
+    // MARK: - Legal URLs
+    public nonisolated enum Legal {
+        public static let termsOfUseURLString: String = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"
+        public static let privacyPolicyURLString: String = "" // Changed later
+        
+        public static var termsOfUseURL: URL? { URL(string: termsOfUseURLString) }
+        public static var privacyPolicyURL: URL? { URL(string: privacyPolicyURLString) }
+    }
 }
