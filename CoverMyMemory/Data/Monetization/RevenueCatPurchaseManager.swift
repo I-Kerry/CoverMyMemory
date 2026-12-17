@@ -139,7 +139,7 @@ nonisolated public final class RevenueCatPurchaseManager: PurchaseManaging {
     }
     
     @MainActor
-    public func purchasePro() async throws {
+    public func fetchOfferings() async throws -> [PaywallPackage] {
         guard let apiKey, !apiKey.isEmpty else {
             throw PurchaseError.missingAPIKey
         }
@@ -158,9 +158,55 @@ nonisolated public final class RevenueCatPurchaseManager: PurchaseManaging {
         }
         
         guard let currentOffering = offerings.current,
-              let package = currentOffering.availablePackages.first(where: {
-                  $0.storeProduct.productIdentifier == productID
-              }) ?? currentOffering.lifetime ?? currentOffering.availablePackages.first else {
+              !currentOffering.availablePackages.isEmpty else {
+            throw PurchaseError.offeringNotFound
+        }
+        
+        return currentOffering.availablePackages.map { package in
+            makePaywallPackage(from: package)
+        }
+    }
+    
+    @MainActor
+    public func purchasePro() async throws {
+        try await purchase(packageID: nil)
+    }
+    
+    @MainActor
+    public func purchase(packageID: String?) async throws {
+        guard let apiKey, !apiKey.isEmpty else {
+            throw PurchaseError.missingAPIKey
+        }
+        if !Purchases.isConfigured {
+            configure()
+        }
+        guard Purchases.isConfigured else {
+            throw PurchaseError.notConfigured
+        }
+        
+        let offerings: Offerings
+        do {
+            offerings = try await Purchases.shared.offerings()
+        } catch {
+            throw PurchaseError.underlying(error.localizedDescription)
+        }
+        
+        guard let currentOffering = offerings.current else {
+            throw PurchaseError.offeringNotFound
+        }
+        
+        let selectedPackage: Package?
+        if let packageID {
+            selectedPackage = currentOffering.availablePackages.first(where: {
+                $0.identifier == packageID || $0.storeProduct.productIdentifier == packageID
+            })
+        } else {
+            selectedPackage = currentOffering.availablePackages.first(where: {
+                $0.storeProduct.productIdentifier == productID
+            }) ?? currentOffering.lifetime ?? currentOffering.availablePackages.first
+        }
+        
+        guard let package = selectedPackage else {
             throw PurchaseError.offeringNotFound
         }
         
@@ -179,6 +225,47 @@ nonisolated public final class RevenueCatPurchaseManager: PurchaseManaging {
         } catch {
             throw PurchaseError.underlying(error.localizedDescription)
         }
+    }
+    
+    @MainActor
+    private func makePaywallPackage(from package: Package) -> PaywallPackage {
+        let storeProduct = package.storeProduct
+        let title = storeProduct.localizedTitle.isEmpty ? "CoverMyMemory PRO" : storeProduct.localizedTitle
+        let subtitle: String
+        let badgeText: String?
+        let isRecommended: Bool
+        
+        switch package.packageType {
+        case .lifetime:
+            subtitle = "One-time purchase • Unlock forever"
+            badgeText = "Lifetime"
+            isRecommended = true
+        case .annual:
+            subtitle = "Billed yearly • Auto-renews until cancelled"
+            badgeText = "Best Value"
+            isRecommended = true
+        case .monthly:
+            subtitle = "Billed monthly • Cancel anytime"
+            badgeText = nil
+            isRecommended = false
+        case .weekly:
+            subtitle = "Billed weekly • Cancel anytime"
+            badgeText = nil
+            isRecommended = false
+        default:
+            subtitle = storeProduct.localizedDescription.isEmpty ? "Full PRO access" : storeProduct.localizedDescription
+            badgeText = nil
+            isRecommended = (storeProduct.productIdentifier == productID)
+        }
+        
+        return PaywallPackage(
+            id: package.identifier,
+            title: title,
+            subtitle: subtitle,
+            localizedPriceString: storeProduct.localizedPriceString,
+            badgeText: badgeText,
+            isRecommended: isRecommended
+        )
     }
     
     @MainActor
