@@ -11,6 +11,70 @@ import Foundation
 import UserNotifications
 
 @MainActor
+public protocol NotificationCenterClient: AnyObject {
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>)
+    func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
+    func isAuthorizedForNotifications() async -> Bool
+    func pendingNotificationRequests() async -> [UNNotificationRequest]
+    func deliveredNotificationIdentifiers() async -> [String]
+    func add(_ request: UNNotificationRequest) async throws
+    func removePendingNotificationRequests(withIdentifiers identifiers: [String])
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String])
+    func removeAllPendingNotificationRequests()
+    func removeAllDeliveredNotifications()
+}
+
+@MainActor
+private final class UNUserNotificationCenterAdapter: NotificationCenterClient {
+    private let center: UNUserNotificationCenter
+    
+    init(center: UNUserNotificationCenter) {
+        self.center = center
+    }
+    
+    func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
+        center.setNotificationCategories(categories)
+    }
+    
+    func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool {
+        try await center.requestAuthorization(options: options)
+    }
+    
+    func isAuthorizedForNotifications() async -> Bool {
+        let settings = await center.notificationSettings()
+        return settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+    }
+    
+    func pendingNotificationRequests() async -> [UNNotificationRequest] {
+        await center.pendingNotificationRequests()
+    }
+    
+    func deliveredNotificationIdentifiers() async -> [String] {
+        await center.deliveredNotifications().map { $0.request.identifier }
+    }
+    
+    func add(_ request: UNNotificationRequest) async throws {
+        try await center.add(request)
+    }
+    
+    func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
+        center.removePendingNotificationRequests(withIdentifiers: identifiers)
+    }
+    
+    func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
+        center.removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
+    
+    func removeAllPendingNotificationRequests() {
+        center.removeAllPendingNotificationRequests()
+    }
+    
+    func removeAllDeliveredNotifications() {
+        center.removeAllDeliveredNotifications()
+    }
+}
+
+@MainActor
 public final class UserNotificationsScheduler: NotificationScheduler {
     
     private enum ScheduleConfig {
@@ -29,14 +93,24 @@ public final class UserNotificationsScheduler: NotificationScheduler {
         case primary
     }
     
-    private let center: UNUserNotificationCenter
+    private let centerClient: any NotificationCenterClient
     private let preferencesStorage: UserPreferencesStorage
     
-    public init(
+    public convenience init(
         center: UNUserNotificationCenter = .current(),
         preferencesStorage: UserPreferencesStorage? = nil
     ) {
-        self.center = center
+        self.init(
+            centerClient: UNUserNotificationCenterAdapter(center: center),
+            preferencesStorage: preferencesStorage
+        )
+    }
+    
+    public init(
+        centerClient: any NotificationCenterClient,
+        preferencesStorage: UserPreferencesStorage? = nil
+    ) {
+        self.centerClient = centerClient
         self.preferencesStorage = preferencesStorage ?? UserDefaultsPreferencesStorage()
     }
     
@@ -52,16 +126,16 @@ public final class UserNotificationsScheduler: NotificationScheduler {
             intentIdentifiers: [],
             options: []
         )
-        center.setNotificationCategories([category])
+        centerClient.setNotificationCategories([category])
     }
     
     public func requestAuthorization() async throws -> Bool {
         registerNotificationCategories()
-        return try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        return try await centerClient.requestAuthorization(options: [.alert, .sound, .badge])
     }
     
     public func pendingNotificationCount(excluding reminderId: UUID?) async -> Int {
-        let requests = await center.pendingNotificationRequests()
+        let requests = await centerClient.pendingNotificationRequests()
         guard let reminderId else { return requests.count }
         let prefix = reminderId.uuidString
         return requests.filter { !matchesReminderIdentifier($0.identifier, idPrefix: prefix) }.count
@@ -79,9 +153,8 @@ public final class UserNotificationsScheduler: NotificationScheduler {
         guard !reminder.isLocationReminder else { return }
         guard preferencesStorage.notificationsEnabled else { return }
         
-        let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
-            return
+        guard await centerClient.isAuthorizedForNotifications() else {
+                    return
         }
         
         registerNotificationCategories()
@@ -118,76 +191,6 @@ public final class UserNotificationsScheduler: NotificationScheduler {
             )
             remainingBudget -= added
         }
-        
-//        let hasCustomTime: Bool
-//        let primaryHour: Int
-//        let primaryMinute: Int
-//        
-//        if let customTime = reminder.timeOptional {
-//            hasCustomTime = true
-//            primaryHour = calendar.component(.hour, from: customTime)
-//            primaryMinute = calendar.component(.minute, from: customTime)
-//        } else {
-//            hasCustomTime = false
-//            primaryHour = ScheduleConfig.defaultPrimaryHour
-//            primaryMinute = ScheduleConfig.defaultPrimaryMinute
-//        }
-//        
-//        let targetDays = upcomingUncompletedDays(
-//            for: reminder,
-//            calendar: calendar,
-//            todayStart: todayStart,
-//            now: now,
-//            primaryHour: primaryHour,
-//            primaryMinute: primaryMinute
-//        )
-//        
-//        for day in targetDays {
-//            let dateKey = Reminder.dateFormatter.string(from: day)
-//            
-//            var primaryComponents = calendar.dateComponents([.year, .month, .day], from: day)
-//            primaryComponents.hour = primaryHour
-//            primaryComponents.minute = primaryMinute
-//            
-//            if let primaryFireDate = calendar.date(from: primaryComponents), primaryFireDate > now {
-//                let primaryContent = makeNotificationContent(
-//                    for: reminder,
-//                    personName: personName,
-//                    isEndOfDayWarning: false
-//                )
-//                let primaryTrigger = UNCalendarNotificationTrigger(dateMatching: primaryComponents, repeats: false)
-//                let primaryRequest = UNNotificationRequest(
-//                    identifier: "\(reminder.id.uuidString)-\(dateKey)-primary",
-//                    content: primaryContent,
-//                    trigger: primaryTrigger
-//                )
-//                try await center.add(primaryRequest)
-//            }
-//            
-//            let isAlreadyAt2300 = hasCustomTime
-//            && primaryHour == ScheduleConfig.endOfDayWarningHour
-//            && primaryMinute == ScheduleConfig.endOfDayWarningMinute
-//            if !isAlreadyAt2300 {
-//                var eodComponents = calendar.dateComponents([.year, .month, .day], from: day)
-//                eodComponents.hour = ScheduleConfig.endOfDayWarningHour
-//                eodComponents.minute = ScheduleConfig.endOfDayWarningMinute
-//                
-//                if let eodFireDate = calendar.date(from: eodComponents), eodFireDate > now {
-//                    let eodContent = makeNotificationContent(
-//                        for: reminder,
-//                        personName: personName,
-//                        isEndOfDayWarning: true
-//                    )
-//                    let eodTrigger = UNCalendarNotificationTrigger(dateMatching: eodComponents, repeats: false)
-//                    let eodRequest = UNNotificationRequest(
-//                        identifier: "\(reminder.id.uuidString)-\(dateKey)-eod",
-//                        content: eodContent,
-//                        trigger: eodTrigger
-//                    )
-//                    try await center.add(eodRequest)
-//                }
-//            }
-//        }
     }
     
     public func scheduleSnoozeLoop(for reminder: Reminder, personName: String?) async throws {
@@ -201,8 +204,7 @@ public final class UserNotificationsScheduler: NotificationScheduler {
         
         guard preferencesStorage.notificationsEnabled else { return }
         
-        let settings = await center.notificationSettings()
-        guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else {
+        guard await centerClient.isAuthorizedForNotifications() else {
             return
         }
         
@@ -229,7 +231,7 @@ public final class UserNotificationsScheduler: NotificationScheduler {
                 content: snoozeContent,
                 trigger: trigger
             )
-            try await center.add(request)
+            try await centerClient.add(request)
             remainingBudget -= 1
             didArmOverdueRescue = true
         }
@@ -281,7 +283,7 @@ public final class UserNotificationsScheduler: NotificationScheduler {
                         content: content,
                         trigger: trigger
                     )
-                    try await center.add(request)
+                    try await centerClient.add(request)
                     remainingBudget -= 1
                 }
             }
@@ -339,7 +341,7 @@ public final class UserNotificationsScheduler: NotificationScheduler {
                 content: primaryContent,
                 trigger: primaryTrigger
             )
-            try await center.add(primaryRequest)
+            try await centerClient.add(primaryRequest)
             addedCount += 1
         }
         
@@ -360,7 +362,7 @@ public final class UserNotificationsScheduler: NotificationScheduler {
                         content: preContent,
                         trigger: preTrigger
                     )
-                    try await center.add(preRequest)
+                    try await centerClient.add(preRequest)
                     addedCount += 1
                 }
             }
@@ -381,7 +383,7 @@ public final class UserNotificationsScheduler: NotificationScheduler {
                     content: eodContent,
                     trigger: eodTrigger
                 )
-                try await center.add(eodRequest)
+                try await centerClient.add(eodRequest)
                 addedCount += 1
             }
         }
@@ -536,26 +538,25 @@ public final class UserNotificationsScheduler: NotificationScheduler {
     
     public func cancelNotifications(for reminderId: UUID) async {
         let idPrefix = reminderId.uuidString
-        let pending = await center.pendingNotificationRequests()
+        let pending = await centerClient.pendingNotificationRequests()
         let matchingIdentifiers = pending
             .map { $0.identifier }
             .filter { matchesReminderIdentifier($0, idPrefix: idPrefix) }
         
         if !matchingIdentifiers.isEmpty {
-            center.removePendingNotificationRequests(withIdentifiers: matchingIdentifiers)
+            centerClient.removePendingNotificationRequests(withIdentifiers: matchingIdentifiers)
         }
         
-        let delivered = await center.deliveredNotifications()
+        let delivered = await centerClient.deliveredNotificationIdentifiers()
         let matchingDelivered = delivered
-            .map { $0.request.identifier }
             .filter { matchesReminderIdentifier($0, idPrefix: idPrefix) }
         if !matchingDelivered.isEmpty {
-            center.removeDeliveredNotifications(withIdentifiers: matchingDelivered)
+            centerClient.removeDeliveredNotifications(withIdentifiers: matchingDelivered)
         }
     }
     
     public func cancelAllNotifications() async {
-        center.removeAllPendingNotificationRequests()
-        center.removeAllDeliveredNotifications()
+        centerClient.removeAllPendingNotificationRequests()
+        centerClient.removeAllDeliveredNotifications()
     }
 }
