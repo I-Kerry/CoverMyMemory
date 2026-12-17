@@ -27,74 +27,41 @@ public struct ReminderEditorView: View {
     
     public var body: some View {
         NavigationStack {
-            Form {
-                ReminderPersonSection(
-                    selectedPerson: viewModel.selectedPerson,
-                    onSelectPerson: { showingPersonPicker = true },
-                    onClearPerson: { viewModel.selectPerson(nil) }
-                )
-                
-                titleSection
-                
-                triggerTypeSection
-                
-                if viewModel.triggerMode == .time {
-                    ReminderScheduleSection(
-                        selectedDateComponents: $viewModel.selectedDateComponents,
-                        hasTime: $viewModel.hasTime,
-                        time: $viewModel.time
-                    )
-                    
-                    if viewModel.hasTime {
-                        ReminderSnoozeSection(
-                            isSnoozeEnabled: $viewModel.isSnoozeEnabled,
-                            interval: $viewModel.snoozeInterval,
-                            isPro: viewModel.isPro,
-                            onLockedTap: { viewModel.requestPaywall() }
-                        )
+            formWithNavigationAndSheets
+                .confirmationDialog(
+                    "Delete Reminder",
+                    isPresented: $showingDeleteConfirmation,
+                    titleVisibility: .visible
+                ) {
+                    Button("Delete", role: .destructive) {
+                        deleteReminder()
                     }
-                    
-                    urgencySection
-                    
-                    WeekdayRecurrenceMenu(
-                        selectedWeekdays: viewModel.repeatWeekdays,
-                        onToggleWeekday: { viewModel.toggleWeekday($0) },
-                        onClearWeekdays: { viewModel.clearWeekdays() }
-                    )
-                } else {
-                    ReminderLocationSection(
-                        selectedLocation: viewModel.selectedLocation,
-                        radius: $viewModel.locationRadius,
-                        triggerEvent: $viewModel.locationTriggerEvent,
-                        repeatType: $viewModel.geofenceRepeatType,
-                        selectedWeekdays: viewModel.geofenceWeekdays,
-                        statusHint: viewModel.geofenceStatusHint,
-                        onSelectLocation: { showingLocationPicker = true },
-                        onToggleWeekday: { viewModel.toggleGeofenceWeekday($0) }
-                    )
+                    Button("Cancel", role: .cancel) { }
+                } message: {
+                    Text("Are you sure you want to delete this reminder? This action cannot be undone.")
                 }
-                
-                if viewModel.isEditMode {
-                    deleteSection
+                .alert("Error", isPresented: $showingErrorAlert) {
+                    Button("OK", role: .cancel) { }
+                } message: {
+                    Text(viewModel.errorMessage ?? "An unexpected error occurred.")
                 }
-            }
+                .onChange(of: scenePhase) { _, newPhase in
+                    if newPhase == .active {
+                        viewModel.refreshLocationStatusHint()
+                    }
+                }
+                .task {
+                    await viewModel.loadData()
+                }
+        }
+    }
+    
+    // MARK: - Form Sub-expressions
+    private var formWithNavigationAndSheets: some View {
+        formContent
             .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") {
-                        dismiss()
-                    }
-                }
-                
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(primaryActionTitle) {
-                        saveReminder()
-                    }
-                    .disabled(!viewModel.isSaveEnabled || isSaving)
-                    .fontWeight(.semibold)
-                }
-            }
+            .toolbar { editorToolbar }
             .sheet(isPresented: $showingPersonPicker) {
                 PersonPickerView(viewModel: viewModel)
             }
@@ -109,31 +76,87 @@ public struct ReminderEditorView: View {
             .sheet(isPresented: $viewModel.showingAlwaysPermissionOnboarding) {
                 LocationAlwaysOnboardingView()
             }
-            .confirmationDialog(
-                "Delete Reminder",
-                isPresented: $showingDeleteConfirmation,
-                titleVisibility: .visible
-            ) {
-                Button("Delete", role: .destructive) {
-                    deleteReminder()
-                }
-                Button("Cancel", role: .cancel) { }
-            } message: {
-                Text("Are you sure you want to delete this reminder? This action cannot be undone.")
+    }
+    
+    @ViewBuilder
+    private var formContent: some View {
+        Form {
+            ReminderPersonSection(
+                selectedPerson: viewModel.selectedPerson,
+                onSelectPerson: { showingPersonPicker = true },
+                onClearPerson: { viewModel.selectPerson(nil) }
+            )
+            
+            titleSection
+            
+            triggerTypeSection
+            
+            if viewModel.triggerMode == .time {
+                timeModeSections
+            } else {
+                locationModeSection
             }
-            .alert("Error", isPresented: $showingErrorAlert) {
-                Button("OK", role: .cancel) { }
-            } message: {
-                Text(viewModel.errorMessage ?? "An unexpected error occurred.")
+            
+            if viewModel.isEditMode {
+                deleteSection
             }
-            .onChange(of: scenePhase) { _, newPhase in
-                if newPhase == .active {
-                    viewModel.refreshLocationStatusHint()
-                }
+        }
+    }
+    
+    @ViewBuilder
+    private var timeModeSections: some View {
+        ReminderScheduleSection(
+            selectedDateComponents: $viewModel.selectedDateComponents,
+            hasTime: $viewModel.hasTime,
+            time: $viewModel.time
+        )
+        
+        if viewModel.hasTime {
+            ReminderSnoozeSection(
+                isSnoozeEnabled: $viewModel.isSnoozeEnabled,
+                interval: $viewModel.snoozeInterval,
+                isPro: viewModel.isPro,
+                onLockedTap: { viewModel.requestPaywall() }
+            )
+        }
+        
+        urgencySection
+        
+        WeekdayRecurrenceMenu(
+            selectedWeekdays: viewModel.repeatWeekdays,
+            onToggleWeekday: { viewModel.toggleWeekday($0) },
+            onClearWeekdays: { viewModel.clearWeekdays() }
+        )
+    }
+    
+    @ViewBuilder
+    private var locationModeSection: some View {
+        ReminderLocationSection(
+            selectedLocation: viewModel.selectedLocation,
+            radius: $viewModel.locationRadius,
+            triggerEvent: $viewModel.locationTriggerEvent,
+            repeatType: $viewModel.geofenceRepeatType,
+            selectedWeekdays: viewModel.geofenceWeekdays,
+            statusHint: viewModel.geofenceStatusHint,
+            onSelectLocation: { showingLocationPicker = true },
+            onToggleWeekday: { viewModel.toggleGeofenceWeekday($0) }
+        )
+    }
+    
+    @ToolbarContentBuilder
+    private var editorToolbar: some ToolbarContent {
+        ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel") {
+                dismiss()
             }
-            .task {
-                await viewModel.loadData()
+        }
+        
+        ToolbarItem(placement: .confirmationAction) {
+            Button(primaryActionTitle) {
+                saveReminder()
             }
+            .disabled(!viewModel.isSaveEnabled || isSaving)
+            .fontWeight(.semibold)
         }
     }
     
@@ -245,4 +268,8 @@ public struct ReminderEditorView: View {
             }
         }
     }
+}
+
+#Preview {
+    ReminderEditorView(viewModel: ReminderEditorViewModel(), onDismissOrSaved: {})
 }

@@ -84,7 +84,7 @@ nonisolated public final class NotificationActionHandler: Sendable {
         )
         self.dependencies = deps
         self.delegateProxy = NotificationCenterDelegateProxy { actionIdentifier, reminderIdString in
-            await Self.processAction(
+            _ = await Self.processAction(
                 actionIdentifier: actionIdentifier,
                 reminderIdString: reminderIdString,
                 dependencies: deps
