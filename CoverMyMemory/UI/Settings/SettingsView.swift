@@ -67,7 +67,10 @@ public struct SettingsView: View {
                 await viewModel.handleNotificationsChange(isEnabled: isEnabled)
             }
         }
-        .sheet(isPresented: $showingLocalPaywall) {
+//        .sheet(isPresented: $showingLocalPaywall) {
+//            PaywallView(purchaseManager: viewModel.purchaseManager)
+//        }
+        .fullScreenCover(isPresented: $showingLocalPaywall) {
             PaywallView(purchaseManager: viewModel.purchaseManager)
         }
         .confirmationDialog("Reset all data?", isPresented: $showingResetConfirmation, titleVisibility: .visible) {
@@ -302,6 +305,10 @@ public struct SettingsView: View {
                 try await viewModel.restorePurchases()
                 purchaseAlertTitle = "Purchases Restored"
                 purchaseAlertMessage = "Your CoverMyMemory PRO access is active."
+                showingPurchaseAlert = true
+            } catch PurchaseError.entitlementNotActive {
+                purchaseAlertTitle = "No Purchases Found"
+                purchaseAlertMessage = "No active CoverMyMemory PRO purchase was found for this Apple Account."
                 showingPurchaseAlert = true
             } catch {
                 purchaseAlertTitle = "Restore Failed"

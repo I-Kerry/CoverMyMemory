@@ -27,11 +27,11 @@ public final class SettingsCoordinator: Coordinator, PaywallPresenting {
     public func showPaywall() {
         let paywallView = PaywallView(purchaseManager: purchaseManager)
         let hostingVC = UIHostingController(rootView: paywallView)
-        hostingVC.modalPresentationStyle = .pageSheet
-        if let sheet = hostingVC.sheetPresentationController {
-            sheet.detents = [.large()]
-            sheet.prefersGrabberVisible = true
-        }
+        hostingVC.modalPresentationStyle = .fullScreen
+//        if let sheet = hostingVC.sheetPresentationController {
+//            sheet.detents = [.large()]
+//            sheet.prefersGrabberVisible = true
+//        }
         navigationController.present(hostingVC, animated: true)
     }
 }
