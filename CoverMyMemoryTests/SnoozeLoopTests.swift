@@ -78,9 +78,9 @@ private final class InMemoryPreferencesStorage: UserPreferencesStorage {
     var notificationsEnabled = true
     var selectedAppearance: String = "System"
     var cachedIsPro = true
-#if DEBUG
+    #if DEBUG
     var debugProOverride = true
-#endif
+    #endif
 }
 
 @MainActor
@@ -134,7 +134,7 @@ final class SnoozeLoopTests: XCTestCase {
         try await super.tearDown()
     }
     
-    // MARK: - Тест 1: Correct number of notifications <= 64 within Rescue-mode
+    // MARK: - Test 1: Correct number of notifications <= 64 within Rescue-mode
     func testScheduleSnoozeLoopRespectsSlotsAndMax64Budget() async throws {
         let now = Date()
         let futureDeadline = try XCTUnwrap(Calendar.current.date(byAdding: .hour, value: 2, to: now))
@@ -155,9 +155,11 @@ final class SnoozeLoopTests: XCTestCase {
         centerClient.seedDummyPendingRequests(count: 58)
         
         try await scheduler.scheduleSnoozeLoop(for: reminder, personName: nil)
-        XCTAssertEqual(centerClient.pendingRequests.count, Constants.Snooze.maxSystemPendingLimit)
+        XCTAssertLessThanOrEqual(centerClient.pendingRequests.count, Constants.Snooze.maxSystemPendingLimit)
         XCTAssertTrue(centerClient.pendingRequests.contains { $0.identifier.hasSuffix("-primary") })
-        
+        let fittedSnoozeCount = centerClient.pendingRequests.filter { ($0.content.userInfo["type"] as? String) == "snooze_loop" }.count
+        XCTAssertEqual(fittedSnoozeCount, 4)
+
         centerClient.removeAllPendingNotificationRequests()
         let todayStart = Calendar.current.startOfDay(for: now)
         let overdueReminder = Reminder(
@@ -175,7 +177,7 @@ final class SnoozeLoopTests: XCTestCase {
         XCTAssertEqual(rescueTrigger.timeInterval, 15 * 60, accuracy: 0.1)
     }
     
-    // MARK: - Тест 2: Mark done closes a task in SwiftData whereas the screen is locked and completes all the notifications
+    // MARK: - Test 2: Mark done closes a task in SwiftData whereas the screen is locked and completes all the notifications
     func testMarkDoneFromLockScreenCancelsPendingAndUpdatesSwiftData() async throws {
         let now = Date()
         let futureTime = try XCTUnwrap(Calendar.current.date(byAdding: .hour, value: 2, to: now))
@@ -211,7 +213,7 @@ final class SnoozeLoopTests: XCTestCase {
         XCTAssertEqual(fetched?.isCompleted(on: now), true)
     }
     
-    // MARK: - Тест 3: Edit old tasks with snooze and delete old notifications, recreate new ones
+    // MARK: - Test 3: Edit old tasks with snooze and delete old notifications, recreate new ones
     func testEditingSnoozeReminderCancelsOldAndSchedulesUpdated() async throws {
         let now = Date()
         let futureTime = try XCTUnwrap(Calendar.current.date(byAdding: .hour, value: 3, to: now))
@@ -255,7 +257,7 @@ final class SnoozeLoopTests: XCTestCase {
         XCTAssertTrue(snoozePayloads.allSatisfy { ($0.content.userInfo["intervalMinutes"] as? Int) == 30 })
     }
     
-    // MARK: - Тест 4: Saving blocks by an alert if there are > 60 pending-notifications
+    // MARK: - Test 4: Saving blocks by an alert if there are > 60 pending-notifications
     func testSaveSnoozeThrowsGuardErrorWhenPendingExceeds60() async throws {
         centerClient.seedDummyPendingRequests(count: Constants.Snooze.pendingGuardLimit + 1)
         let futureTime = try XCTUnwrap(Calendar.current.date(byAdding: .hour, value: 2, to: Date()))
@@ -287,7 +289,7 @@ final class SnoozeLoopTests: XCTestCase {
         }
     }
     
-    // MARK: - Тест 5: Critical alert is active only after today's deadline and fade away completion
+    // MARK: - Test 5: Critical alert is active only after today's deadline and fade away completion
     func testSnoozeVisualStateTurnsActiveOnlyAfterDeadlineToday() throws {
         let noonDeadline = try XCTUnwrap(Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()))
         let beforeDeadline = try XCTUnwrap(Calendar.current.date(byAdding: .minute, value: -1, to: noonDeadline))
@@ -305,5 +307,84 @@ final class SnoozeLoopTests: XCTestCase {
         
         _ = reminder.toggleCompletion(on: noonDeadline, now: afterDeadline)
         XCTAssertFalse(reminder.isSnoozeLoopActive(on: noonDeadline, now: afterDeadline))
+    }
+    
+    // MARK: - Test 6: PRO-gating and free features for a user (tap opens paywall, snooze doesn't save)
+    func testFreeUserCannotEnableSnoozeAndTapRequestsPaywall() async throws {
+        prefs.cachedIsPro = false
+        prefs.debugProOverride = false
+        let freePurchaseMock = MockPurchaseManager(initialIsPro: false, preferencesStorage: prefs)
+        let futureTime = try XCTUnwrap(Calendar.current.date(byAdding: .hour, value: 2, to: Date()))
+        
+        let editorVM = ReminderEditorViewModel(
+            reminderId: nil,
+            reminderRepository: reminderRepo,
+            personRepository: personRepo,
+            photoStorage: photoStorage,
+            notificationScheduler: scheduler,
+            geofenceScheduler: geofenceStub,
+            purchaseManager: freePurchaseMock,
+            initialDate: futureTime
+        )
+        
+        var paywallRequestedCount = 0
+        editorVM.onPaywallRequested = {
+            paywallRequestedCount += 1
+        }
+        await editorVM.loadData()
+        
+        XCTAssertFalse(editorVM.isPro)
+        editorVM.requestPaywall()
+        XCTAssertEqual(paywallRequestedCount, 1)
+        
+        editorVM.title = "Free User Task"
+        editorVM.hasTime = true
+        editorVM.time = futureTime
+        editorVM.isSnoozeEnabled = true
+        
+        let saved = try await editorVM.save()
+        XCTAssertFalse(saved.isSnoozeEnabled)
+        XCTAssertFalse(centerClient.pendingRequests.contains { ($0.content.userInfo["type"] as? String) == "snooze_loop" })
+    }
+    
+    // MARK: - Test 7: Turning off a snooze tumbler while editing completely deletes previous notifications cycle
+    func testDisablingSnoozeCancelsExistingLoopRequests() async throws {
+        let now = Date()
+        let futureTime = try XCTUnwrap(Calendar.current.date(byAdding: .hour, value: 3, to: now))
+        let reminder = Reminder(
+            title: "Water Plants",
+            dateRequired: futureTime,
+            timeOptional: futureTime,
+            deadlineEnabled: true,
+            isSnoozeEnabled: true,
+            snoozeIntervalMinutes: 10
+        )
+        try await reminderRepo.save(reminder)
+        try await scheduler.scheduleSnoozeLoop(for: reminder, personName: nil)
+        XCTAssertTrue(centerClient.pendingRequests.contains { ($0.content.userInfo["type"] as? String) == "snooze_loop" })
+        
+        let purchaseMock = MockPurchaseManager(initialIsPro: true, preferencesStorage: prefs)
+        let editorVM = ReminderEditorViewModel(
+            reminderId: reminder.id,
+            reminderRepository: reminderRepo,
+            personRepository: personRepo,
+            photoStorage: photoStorage,
+            notificationScheduler: scheduler,
+            geofenceScheduler: geofenceStub,
+            purchaseManager: purchaseMock,
+            initialDate: futureTime
+        )
+        await editorVM.loadData()
+        
+        editorVM.isSnoozeEnabled = false
+        let updated = try await editorVM.save()
+        
+        XCTAssertFalse(updated.isSnoozeEnabled)
+        let remainingSnooze = centerClient.pendingRequests.filter {
+            $0.identifier.contains(Constants.Snooze.identifierPrefix)
+                || ($0.content.userInfo["type"] as? String) == "snooze_loop"
+        }
+        XCTAssertTrue(remainingSnooze.isEmpty)
+        XCTAssertEqual(centerClient.pendingRequests.count, 2)
     }
 }
