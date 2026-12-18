@@ -115,6 +115,7 @@ public final class SettingsViewModel {
     
     public func selectAppearance(_ theme: AppTheme) {
         selectedAppearance = theme.rawValue
+        AppTheme.applyToAllWindows(rawValue: theme.rawValue)
     }
     
     public func syncProStatus() {

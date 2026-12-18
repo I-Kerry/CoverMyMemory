@@ -40,10 +40,9 @@ struct MainTabBarWrapper: UIViewControllerRepresentable {
     }
     
     func applyTheme(to viewController: UIViewController) {
-        switch selectedAppearance {
-        case "Light": viewController.overrideUserInterfaceStyle = .light
-        case "Dark": viewController.overrideUserInterfaceStyle = .dark
-        default : viewController.overrideUserInterfaceStyle = .unspecified
-        }
+        let style = AppTheme.resolved(from: selectedAppearance).userInterfaceStyle
+        viewController.overrideUserInterfaceStyle = style
+        viewController.view.window?.overrideUserInterfaceStyle = style
+        AppTheme.applyToAllWindows(rawValue: selectedAppearance)
     }
 }

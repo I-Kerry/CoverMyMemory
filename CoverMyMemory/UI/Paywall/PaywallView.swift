@@ -9,6 +9,7 @@ import SwiftUI
 
 public struct PaywallView: View {
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(Constants.UserDefaultsKeys.selectedAppearance) private var selectedAppearance = AppTheme.system.rawValue
     
     @State private var viewModel: PaywallViewModel
     @State private var activeLegalURL: IdentifiableURL? = nil
@@ -80,6 +81,7 @@ public struct PaywallView: View {
                 closePaywall()
             }
         }
+        .preferredColorScheme(AppTheme.resolved(from: selectedAppearance).colorScheme)
     }
     
     // MARK: - Subviews

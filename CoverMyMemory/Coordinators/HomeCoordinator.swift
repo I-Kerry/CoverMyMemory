@@ -117,11 +117,9 @@ public final class HomeCoordinator: Coordinator, PaywallPresenting {
         let presenter = topMostPresenter(from: navigationController)
         let paywallView = PaywallView(purchaseManager: purchaseManager)
         let hostingVC = UIHostingController(rootView: paywallView)
+        let appearance = UserDefaultsPreferencesStorage().selectedAppearance
+        hostingVC.overrideUserInterfaceStyle = AppTheme.resolved(from: appearance).userInterfaceStyle
         hostingVC.modalPresentationStyle = .fullScreen
-//        if let sheet = hostingVC.sheetPresentationController {
-//            sheet.detents = [.large()]
-//            sheet.prefersGrabberVisible = true
-//        }
         presenter.present(hostingVC, animated: true)
     }
     
