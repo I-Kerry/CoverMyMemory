@@ -247,6 +247,13 @@ public final class ReminderEditorViewModel: ObservableObject {
     }
     
     // MARK: - Location Helpers
+    public func requestLocationAuthorizationForMapPicker() async {
+        if geofenceScheduler.authorizationState() == .notDetermined {
+            _ = await geofenceScheduler.requestAuthorization()
+        }
+        refreshLocationStatusHint()
+    }
+    
     public func updateSelectedLocation(_ location: LocationSearchResult, radius: Double) {
         self.selectedLocation = location
         self.locationRadius = radius

@@ -22,15 +22,18 @@ public struct LocationPickerView: View {
     @State private var draftRadius: Double
     @State private var cameraPosition: MapCameraPosition
     
+    public let onRequestLocationPermission: (() async -> Void)?
     public let onConfirm: (LocationSearchResult, Double) -> Void
     
     public init(
         initialLocation: LocationSearchResult?,
         initialRadius: Double = Constants.Geofence.defaultRadius,
         searchService: LocationSearching? = nil,
+        onRequestLocationPermission: (() async -> Void)? = nil,
         onConfirm: @escaping (LocationSearchResult, Double) -> Void
     ) {
         self.searchService = searchService ?? MapKitLocationSearchService()
+        self.onRequestLocationPermission = onRequestLocationPermission
         self.onConfirm = onConfirm
         
         _draftLocation = State(initialValue: initialLocation)
@@ -86,6 +89,9 @@ public struct LocationPickerView: View {
                     .disabled(draftLocation == nil)
                     .fontWeight(.semibold)
                 }
+            }
+            .task {
+                await onRequestLocationPermission?()
             }
             .task(id: searchQuery) {
                 await performDebouncedSearch(query: searchQuery)

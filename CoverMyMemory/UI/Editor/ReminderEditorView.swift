@@ -68,7 +68,10 @@ public struct ReminderEditorView: View {
             .sheet(isPresented: $showingLocationPicker) {
                 LocationPickerView(
                     initialLocation: viewModel.selectedLocation,
-                    initialRadius: viewModel.locationRadius
+                    initialRadius: viewModel.locationRadius,
+                    onRequestLocationPermission: {
+                        await viewModel.requestLocationAuthorizationForMapPicker()
+                    }
                 ) { selected, radius in
                     viewModel.updateSelectedLocation(selected, radius: radius)
                 }
