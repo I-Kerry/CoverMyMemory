@@ -61,7 +61,7 @@ public final class SettingsViewModel {
         let storage = preferencesStorage ?? UserDefaultsPreferencesStorage()
         let scheduler = notificationScheduler ?? UserNotificationsScheduler(preferencesStorage: storage)
         let resolvedGeofenceScheduler = geofenceScheduler ?? CoreLocationGeofenceScheduler(preferencesStorage: storage)
-        let resolvedPurchaseManager = purchaseManager ?? PurchaseManagerFactory.makeDefault(preferencesStorage: storage)
+        let resolvedPurchaseManager = purchaseManager ?? PurchaseManagerFactory.makeDefault(preferencesStorage: preferencesStorage)
         
         self.preferencesStorage = storage
         self.notificationScheduler = scheduler
@@ -115,6 +115,10 @@ public final class SettingsViewModel {
     
     public func selectAppearance(_ theme: AppTheme) {
         selectedAppearance = theme.rawValue
+    }
+    
+    public func syncProStatus() {
+        isPro = purchaseManager.isPro
     }
     
     public func purchasePro() async throws {

@@ -21,6 +21,37 @@ public enum AppTheme: String, CaseIterable, Identifiable {
         case .dark: return "moon"
         }
     }
+    
+    public var userInterfaceStyle: UIUserInterfaceStyle {
+        switch self {
+        case .system: return .unspecified
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+    
+    public var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+    
+    public static func resolved(from rawValue: String) -> AppTheme {
+        AppTheme(rawValue: rawValue) ?? .system
+    }
+    
+    @MainActor
+    public static func applyToAllWindows(rawValue: String) {
+        let style = resolved(from: rawValue).userInterfaceStyle
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                window.overrideUserInterfaceStyle = style
+            }
+        }
+    }
 }
 
 public struct SettingsView: View {
@@ -67,11 +98,13 @@ public struct SettingsView: View {
                 await viewModel.handleNotificationsChange(isEnabled: isEnabled)
             }
         }
-//        .sheet(isPresented: $showingLocalPaywall) {
-//            PaywallView(purchaseManager: viewModel.purchaseManager)
-//        }
+        .onAppear {
+            viewModel.syncProStatus()
+        }
         .fullScreenCover(isPresented: $showingLocalPaywall) {
-            PaywallView(purchaseManager: viewModel.purchaseManager)
+            PaywallView(purchaseManager: viewModel.purchaseManager) {
+                viewModel.syncProStatus()
+            }
         }
         .confirmationDialog("Reset all data?", isPresented: $showingResetConfirmation, titleVisibility: .visible) {
             Button("Reset data", role: .destructive) {

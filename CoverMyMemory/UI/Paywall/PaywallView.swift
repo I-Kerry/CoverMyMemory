@@ -447,6 +447,6 @@ private struct PaywallPackageCard: View {
     }
 }
 
-#Preview("not pro") {
-    PaywallView(purchaseManager: MockPurchaseManager(initialIsPro: false))
-}
+//#Preview("not pro") {
+//    PaywallView(purchaseManager: MockPurchaseManager(initialIsPro: false))
+//}
