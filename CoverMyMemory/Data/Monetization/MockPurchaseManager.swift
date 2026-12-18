@@ -91,7 +91,7 @@ public final class MockPurchaseManager: PurchaseManaging {
     private static func defaultLocalizedPackages() -> [PaywallPackage] {
         let formatter = NumberFormatter()
         formatter.numberStyle = .currency
-        formatter.locale = .current
+        formatter.locale = Locale(identifier: "en_US")
         let lifetimePrice = formatter.string(from: NSDecimalNumber(string: "2.99")) ?? "2.99"
         return [
             PaywallPackage(

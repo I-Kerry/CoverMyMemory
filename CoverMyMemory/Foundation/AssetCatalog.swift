@@ -53,5 +53,7 @@ public enum AssetCatalog {
         public static let exclamationmarkTriangleFill = "exclamationmark.triangle.fill"
         public static let lockFill = "lock.fill"
         public static let bellBadgeFill = "bell.badge.fill"
+        public static let boltFill = "bolt.fill"
+        public static let sliderHorizontal3 = "slider.horizontal.3"
     }
 }
